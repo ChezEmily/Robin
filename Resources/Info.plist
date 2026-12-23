@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key><string>Robin Desktop</string>
+  <key>CFBundleDisplayName</key><string>Robin Desktop</string>
+  <key>CFBundleIdentifier</key><string>local.chezemily.robin</string>
+  <key>CFBundleExecutable</key><string>RobinDesktop</string>
+  <key>CFBundleIconFile</key><string>AppIcon.icns</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleShortVersionString</key><string>1.0.0</string>
+  <key>NSHumanReadableCopyright</key><string>Copyright © 2026 Chez Emily</string>
+  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>CFBundleLocalizations</key><array><string>en</string><string>zh-Hans</string></array>
+  <key>LSMinimumSystemVersion</key><string>14.0</string>
+  <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
+  <key>LSUIElement</key><true/>
+  <key>LSMultipleInstancesProhibited</key><true/>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSPrincipalClass</key><string>NSApplication</string>
+  <key>NSSupportsAutomaticTermination</key><false/>
+  <key>NSQuitAlwaysKeepsWindows</key><false/>
+  <key>NSCalendarsFullAccessUsageDescription</key>
+  <string>Connect calendars to show events from calendars you select and to save, edit, or delete events at your request. Items saved only on this Mac do not require access.</string>
+</dict>
+</plist>

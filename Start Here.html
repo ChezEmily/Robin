@@ -1,0 +1,641 @@
+<!DOCTYPE html><html lang="zh-Hans"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>知更 · Robin 1.0.0 — 图文指南 / Illustrated guide</title><style>
+*{box-sizing:border-box}html{background:#faf9f5;color:#294352;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;scroll-padding-top:20px}
+body{margin:0 auto;max-width:1230px;padding:0 4vw;font-size:16px;line-height:1.85}
+button{font:inherit;cursor:pointer;border:none;background:none;color:inherit;padding:0}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #bd6a42}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}header{height:80px;border-bottom:1px solid #dce1dd}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.03em}
+.brand img{width:50px;height:50px;border-radius:50%}.brand div{line-height:1.4}.brand small{display:block;font-size:12px;letter-spacing:0}
+.route{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,211px),1fr));gap:9px;list-style:none;padding:0;margin:22px 0 16px}
+.route li{display:flex;align-items:center;gap:10px;background:#e8eeeb;border-radius:12px;padding:14px 12px;line-height:1.5;margin:0}
+.route b{display:grid;place-items:center;background:#235244;color:white;border-radius:50%;font-size:13px;flex:0 0 24px;height:24px}
+.route strong{display:block;font-size:14px}.route code{padding:0;background:none;color:#88442c;font-size:13px}
+.lang{font-size:14px;border:1px solid #d7dedb;padding:3px 15px;border-radius:24px}
+.lang span{color:#ad4d32;margin-left:5px}.lang:hover,nav a:hover{background:#f1ece1}
+.spread{display:grid;grid-template-columns:minmax(214px,25%) minmax(0,1fr);gap:5vw;padding-top:38px}
+aside{align-self:start;position:sticky;top:20px;max-height:94vh;overflow:auto}
+aside summary,small{font-size:13px;font-weight:650;letter-spacing:.05em;color:#8c4930}
+aside summary{padding-left:11px;list-style:none;cursor:pointer;margin:5px 0 13px}
+nav a{display:flex;gap:10px;align-items:baseline;padding:9px 12px;font-size:14px;line-height:1.5;color:#45616d;border-radius:9px;text-decoration:none}
+nav span{font-variant-numeric:tabular-nums;font-size:12px;color:#728486}
+nav a.current{background:#e4eee9;color:#1c534c;font-weight:600}
+h1,h2,h3{line-height:1.32;color:#1e3b4c;text-wrap:balance}h1{margin:9px 0 20px;font-size:clamp(29px,4.3vw,48px);letter-spacing:-.03em}
+.welcome p:first-of-type{font-size:19px;text-wrap:balance}.welcome{padding-bottom:27px}.tip{font-size:14px;color:#417269;font-weight:550}
+section{padding:30px 0;border-top:1px solid #dce1dd}section[id]{scroll-margin-top:8px}
+h2{display:flex;align-items:baseline;gap:13px;margin:0 0 18px;font-size:clamp(22px,2.2vw,28px)}
+h2 span{flex:none;white-space:nowrap;font-size:.65em;letter-spacing:.05em;color:#b04f32;font-variant-numeric:tabular-nums}
+h3{margin:28px 0 12px;font-size:19px}p{margin:0 0 15px}li{margin-bottom:9px}ul,ol{padding-left:1.45em}li::marker{color:#b04f32}
+strong{font-weight:650;color:#1e464c}a{color:#2b6863;text-underline-offset:3px}code{font: .9em ui-monospace,monospace;background:#edece7;padding:.12em .3em;border-radius:4px;overflow-wrap:anywhere}
+figure{margin:25px auto;text-align:center;max-width:540px}figure.week,figure.quick-entry,figure.notes,figure.library{max-width:none}figure.about{max-width:416px}figure.compact{max-width:372px}
+img{display:block;width:100%;height:auto}.zoom{display:block;width:100%;cursor:zoom-in}.zoom img{border-radius:13px;box-shadow:0 5px 19px #182e421a}
+figcaption{font-size:13px;line-height:1.6;color:#526a71;margin-top:12px}
+table{font-size:.94em;width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 14px;border-bottom:1px solid #dce1dd;vertical-align:top;overflow-wrap:anywhere}
+th{background:#e8eeeb}main details{padding:17px 0;border-top:1px solid #dce1dd}main summary{cursor:pointer;font-weight:650}main details[open] summary{margin-bottom:15px}
+footer{padding:36px 0 52px;font-size:13px;color:#516773}
+dialog{background:#162832ee;color:white;border:none;border-radius:14px;max-width:96vw;max-height:96vh;padding:12px;overflow:auto}
+dialog::backdrop{background:#102736b8}dialog img{width:auto;max-height:88vh;max-width:91vw;cursor:zoom-in}
+dialog img.large{max-width:none;max-height:none;cursor:zoom-out}dialog button{position:sticky;top:0;left:0;display:block;width:32px;height:32px;line-height:1;border-radius:50%;background:white;color:#223c4c;font-size:22px;margin:0 0 8px auto;z-index:2}
+@media(max-width:850px){body{padding:0 6vw;font-size:15.5px}header{height:63px}.spread{display:block;padding-top:15px}
+aside{position:static;max-height:none;margin-bottom:23px}aside summary{padding:10px 14px;background:#e7eee9;border-radius:10px;margin:0}aside summary:after{content:'＋';float:right}aside details[open] summary:after{content:'−'}nav{margin-top:8px}
+th,td{padding:9px 6px}.welcome p:first-of-type{font-size:17px}dialog{padding:8px}main{overflow-wrap:anywhere}}
+main details.help{background:#f1f3ef;border:0;border-radius:12px;padding:13px 18px;margin-top:20px}main details.help summary{color:#265448}
+@media print{header,aside,dialog,.tip{display:none}.spread{display:block}figure,tr{break-inside:avoid}section{padding:12px 0}h2,h3{break-after:avoid}}
+</style></head><body id="top"><div class="edition" data-lang="zh" lang="zh-Hans" >
+    <header><div class="brand"><img alt="小猫米耶" src="Resources/chez-emily-product.png"><div>知更 · Robin<small>Chez Emily</small></div></div>
+    <button class="lang" data-to="en">English <span aria-hidden="true">↗</span></button></header>
+    <div class="spread"><aside><details open><summary>使用目录</summary><nav><a href="#zh-1"><span>01</span>第一次打开知更</a><a href="#zh-2"><span>02</span>在桌面上摆好便签</a><a href="#zh-3"><span>03</span>用一句话记下行程</a><a href="#zh-4"><span>04</span>打开周历，找一段空闲</a><a href="#zh-5"><span>05</span>查找事项，做完打个勾</a><a href="#zh-6"><span>06</span>给两栏取名字</a><a href="#zh-7"><span>07</span>连接 Mac 日历（可选）</a><a href="#zh-8"><span>08</span>给周历换一幅风景</a><a href="#zh-9"><span>09</span>给知更鸟戴上圣诞帽</a><a href="#zh-10"><span>10</span>常用快捷键</a><a href="#zh-11"><span>11</span>认识小猫米耶</a><a href="#zh-12"><span>12</span>备份、换版本与卸载</a></nav></details></aside>
+    <main><div class="welcome"><small>桌面便签与周历　·　macOS</small><h1>知更 · Robin 使用说明</h1><p>你好，我是知更。先在桌面上给我留一小角吧。今天有几件事，明天和谁见面，抬眼就能看见。</p>
+<p>下面的日程和账户都是示例。想跟着试一遍，保持默认的 <strong>仅用知更</strong> 就好。两栏都能离线保存，重启后还在这台 Mac 上，不会同步到其他设备。</p>
+<ol class="route"><li><b>1</b><div><strong>先读图文指南</strong><code>Start Here.html</code></div></li><li><b>2</b><div><strong>双击生成应用</strong><code>Build Robin.command</code></div></li><li><b>3</b><div><strong>从 Build 拖出，再打开</strong><code>Robin Desktop.app</code></div></li></ol>
+    <div class="tip">点一下图片，可以放大看细节。</div></div>
+    <section id="zh-1"><h2><span>01</span>第一次打开知更</h2><h3>先看看这台 Mac 能不能用</h3>
+<p>点屏幕左上角的苹果菜单，选 <strong>关于本机</strong>。需要搭载 <a href="https://support.apple.com/zh-cn/116943">Apple 芯片</a> 的 Mac 和 macOS 14 或更高版本。如果显示的是 Intel 处理器，这一版不适用。</p>
+<p>知更 · Robin 1.0.0 提供源码包，不含预编译应用。双击包里的构建助手，Mac 就能把源码变成一个应用。<strong>不用写代码，也不用加入 Apple 开发者计划。</strong> 应用采用本机临时签名，未经 Apple 公证。</p>
+<h3>从压缩包到桌面便签</h3>
+<ol>
+<li><strong>找到压缩包。</strong> 第一次用只需要 <code>Robin-1.0.0-Source.zip</code>。如果是从浏览器保存的，先看看「访达」左侧的「下载」。打开前请确认文件来源可信。</li>
+<li><strong>双击解压。</strong> 在「访达」里打开解压出来的 <code>Robin</code> 文件夹。若浏览器已经解压，直接打开这个文件夹就好。里面的 <code>Start Here.html</code> 和 <code>Build Robin.command</code> 要留在原处。双击 <code>Start Here.html</code> 可以离线看这份指南。</li>
+<li><strong>生成应用。</strong> 双击同一文件夹里的 <code>Build Robin.command</code>。「终端」会打开，自动在这台 Mac 上编译知更。看到 <code>[3/3]</code> 后，请留着窗口，编译可能需要几分钟。构建助手无需 <code>sudo</code>，也不需要你在脚本里输入密码。</li>
+<li><strong>回到「访达」。</strong> 看到「编译完成」后，「访达」会选中 <code>Build/Robin Desktop.app</code>。若没有弹出窗口，请手动打开 <code>Robin</code> 文件夹里的 <code>Build</code>。在「终端」里按提示回车结束。助手不会自动安装或打开应用。</li>
+<li><strong>给小鸟安个家。</strong> 把选中的应用拖到「应用程序」或自己的文件夹，再双击打开。若「访达」提示已有同名项目，请取消操作，换个空文件夹，保留原来的应用。</li>
+</ol>
+<p>中文「访达」里，应用显示为「知更」，英文里是 <strong>Robin Desktop</strong>。文件名末尾的 <code>.html</code>、<code>.command</code> 或 <code>.app</code> 可能会隐藏。拿不准时，选中文件，按 <strong>⌘I</strong>，在「名称与扩展名」里核对全名。</p>
+<p>以后想再翻这份指南，回到解压出的 <code>Robin</code> 文件夹，双击 <code>Start Here.html</code> 就好。配图放在旁边的 <code>Docs</code> 里，请把它们留在一起。</p>
+<h3>记下第一条本机安排</h3>
+<p>看到菜单栏里的知更鸟，就打开成功了。点小鸟或右击桌面便签都能打开菜单，按住 Control 键点便签也可以。便签藏起来时，点一下小鸟就能找回来。</p>
+<p>首次使用默认 <strong>仅用知更</strong>，不用给日历权限。点便签右上角的 <strong>＋</strong>，输入「明晚七点半打羽毛球，两小时」。如果已经连接过日历，先在 <strong>保存到</strong> 里选 <strong>仅存本机</strong>。看看时间是不是明天 19:30 到 21:30，再点 <strong>保存</strong>。</p>
+<p>界面默认跟随系统。想换语言，可以在菜单的 <strong>语言 / Language</strong> 里选简体中文、英文或跟随系统，也可以点设置右上角的地球图标。</p>
+<details class="help"><summary>如果没能顺利打开</summary>
+<ul>
+<li><strong>提示缺少 Apple 命令行工具。</strong> 看到「按回车键结束」时先按回车。按 <strong>⌘ + 空格键</strong> 搜索「终端」，打开后按 <strong>⌘N</strong> 新建窗口，输入 <code>xcode-select --install</code>，按回车。按 Apple 的提示安装，等安装完成，再双击 <code>Build Robin.command</code>。下载工具需要联网，无需安装完整 Xcode。详见 <a href="https://developer.apple.com/documentation/xcode/installing-the-command-line-tools/">Apple 的命令行工具安装说明</a>。</li>
+<li><strong>已经装过工具，仍提示 Swift 或 SDK 错误。</strong> 编译需要支持项目语法的 Apple Swift 和 macOS 14 或更新的 SDK。在 <strong>系统设置 → 通用 → 软件更新</strong> 中安装适用于这台 Mac 的命令行工具更新。如果已安装 Xcode，请打开它完成设置后再试。</li>
+<li><strong>找不到文件或文件夹无法写入。</strong> 保留源码包内的文件和目录结构。用「访达」重新解压到自己能写入的新文件夹，别单独拖出构建助手。若提示「编译失败」，请检查剩余磁盘空间和工具更新。分享错误信息前，遮住用户名和个人路径。</li>
+<li><strong>系统无法验证开发者或检查软件。</strong> 先停下来，向提供者核实来源和文件是否完整。来源不明就不要运行。请按 <a href="https://support.apple.com/zh-cn/102445">Apple 的安全打开说明</a> 判断当前提示，不要关闭系统安全保护。</li>
+<li><strong>系统提示文件已损坏、会损坏电脑或含有恶意软件。</strong> 不要运行或尝试绕过警告。停止使用这份文件，联系提供者。单位管理的 Mac 如限制运行，请联系管理员。</li>
+</ul>
+</details></section><section id="zh-2"><h2><span>02</span>在桌面上摆好便签</h2><p>点便签顶部的 <strong>3 天</strong>，从今天起一天一行。左边是日期，右边两栏分别放「工作」和「生活」。看图里的第一行，下午两点有设计讨论，五点半去公园慢跑。</p>
+<figure class="shot compact"><button class="zoom" aria-label="放大图片"><img loading="lazy" src="Docs/Images/compact-zh.png" alt="三天便签。顶部有天数、周历和加号，今天的设计讨论和公园慢跑并排显示"></button><figcaption>三天便签。顶部有天数、周历和加号，今天的设计讨论和公园慢跑并排显示</figcaption></figure>
+<p>点 <strong>7 天</strong> 横向展开，日期从左排到右。留意「提交初稿」旁的橙色小旗，还有外婆名字旁的粉色蛋糕。右键菜单里的 <strong>展开为横版 · 7 天</strong> 和 <strong>收起为竖版 · 3 天</strong> 也能切换布局。</p>
+<figure class="shot notes"><button class="zoom" aria-label="放大图片"><img loading="lazy" src="Docs/Images/notes-zh.png" alt="七天便签。工作和生活各占一行，截止时间与生日有小图标"></button><figcaption>七天便签。工作和生活各占一行，截止时间与生日有小图标</figcaption></figure>
+<ul>
+<li><strong>挪个位置</strong>　选择 <strong>解锁位置</strong>，按住月份文字拖动，松手就重新锁定。还可以选择 <strong>始终置顶</strong> 或 <strong>还原默认位置</strong>。</li>
+<li><strong>展开更多安排</strong>　看到时间旁有 <strong>+1</strong> 这样的小标记，点它就能从三天展开到七天。在七天便签上点数字标记，可以查看那一天的全部安排。</li>
+<li><strong>暂时隐藏</strong>　点右上角带斜线的眼睛图标。想再看看，点一下菜单栏的知更鸟，便签就回来了。</li>
+</ul>
+</section><section id="zh-3"><h2><span>03</span>用一句话记下行程</h2><ol>
+<li>点便签右上角的 <strong>＋</strong>，周历会打开一份草稿，默认是截止事项。也可以点便签上的日期来指定某天，或点空白格里的 <strong>＋</strong> 同时选好日期和分栏。</li>
+<li>在新建面板输入「明晚七点半打羽毛球，两小时」。稍等片刻，或点 <strong>识别</strong>。</li>
+<li>知更把这句话识别成了行程。看看「打羽毛球」是不是在「生活」栏，时间是不是明天 19:30 到 21:30。核对后点 <strong>保存</strong>。</li>
+</ol>
+<figure class="shot quick-entry"><button class="zoom" aria-label="放大图片"><img loading="lazy" src="Docs/Images/quick-entry-zh.png" alt="一句话录入示例。打羽毛球已归入生活，识别出明晚的起止时间"></button><figcaption>一句话录入示例。打羽毛球已归入生活，识别出明晚的起止时间</figcaption></figure>
+<p>两种界面都能识别常见的中英文时间写法，包括「明天」、星期、月份和 AM/PM。再试试这两句。</p>
+<table>
+<thead>
+<tr>
+<th>输入</th>
+<th>保存前核对</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>周五下午五点前提交结题报告</td>
+<td>截止事项，周五 17:00 截止</td>
+</tr>
+<tr>
+<td>Tomorrow 14:00–15:00 Team meeting</td>
+<td>行程，明天 14:00 至 15:00</td>
+</tr>
+</tbody>
+</table>
+<h3>从会议通知里提取时间和地点</h3>
+<p>复制一条会议或讲座通知，在新建面板点 <strong>粘贴通知</strong>。知更会在本机提取标题、日期、时间、地点，以及能识别的会议号和链接。部分英文通知也能识别。</p>
+<p>一次只粘贴一场。通知没写日期时，核对草稿选中的日期。没写结束时间时，核对时长。遇到重复安排或含糊的描述，请逐条检查。有提示时，修正后勾选 <strong>已核对以上信息</strong>。</p>
+<p><strong>会议链接里可能有入会密码。</strong> 如果显示 <strong>随日历同步</strong>，新行程的地点、会议号和完整链接都会写入所选日历。能查看共享日历的人也可能看到密码。请先确认谁能查看，或在 <strong>保存到</strong> 里选 <strong>仅存本机</strong>。</p>
+</section><section id="zh-4"><h2><span>04</span>打开周历，找一段空闲</h2><p>点便签上的 <strong>周历</strong>，或从菜单选 <strong>打开周历…</strong>。图里的设计讨论 15:30 结束，离傍晚慢跑还有两个小时。想约朋友喝杯茶，双击这段空白里的时间格，或按住鼠标拖出一段时间。</p>
+<figure class="shot week"><button class="zoom" aria-label="放大图片"><img loading="lazy" src="Docs/Images/week-zh.png" alt="周历。上方是全天安排，时间格里能看见设计讨论和公园慢跑之间的空白"></button><figcaption>周历。上方是全天安排，时间格里能看见设计讨论和公园慢跑之间的空白</figcaption></figure>
+<ul>
+<li><strong>换几天看看</strong>　顶部可选连续 5 至 9 天，也能按分栏筛选。横滑或左右拖动日期标题来翻日历，单击日期标题查看当天安排。底部的 <strong>−</strong> 和 <strong>＋</strong> 能调节小时格的高度。</li>
+<li><strong>改时间</strong>　点事项查看或编辑。有草稿时，先保存或取消。拖动色块可以改期，拉行程的上沿或下沿可以调整开始或结束时间，每次调整 15 分钟。全天行程可以左右拖动。</li>
+<li><strong>取消改期</strong>　拖动时按 <strong>Esc</strong>。<strong>松手就会提交改期</strong>，已关联的事项会更新原日历。生日、纪念日和只读日程不能拖动改期。</li>
+</ul>
+<h3>截止时间、全天行程和生日</h3>
+<table>
+<thead>
+<tr>
+<th>想记的事</th>
+<th>怎么填</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>下午三点半前交稿</td>
+<td>选 <strong>DDL</strong>，只填截止时间。周历用橙色小旗标记。保存到日历时，从截止时刻起标记 1 分钟</td>
+</tr>
+<tr>
+<td>去公园慢跑</td>
+<td>选 <strong>行程</strong>，填开始和结束时间</td>
+</tr>
+<tr>
+<td>出门旅行几天</td>
+<td>双击周历的全天行，或在行程里勾选 <strong>全天</strong>。结束日期也算在内</td>
+</tr>
+<tr>
+<td>生日或纪念日</td>
+<td>选择对应类型，每年按公历重复，在第二栏用粉色显示。2 月 29 日只在闰年出现</td>
+</tr>
+</tbody>
+</table>
+<p>生日或纪念日首次保存到日历时，会从下一次出现的日期开始。<strong>编辑或删除会影响整个年度系列</strong>，请先核对日期。农历和节假日标记可供参考，适用年份见<a href="#zh-notes">发布说明</a>。</p>
+</section><section id="zh-5"><h2><span>05</span>查找事项，做完打个勾</h2><p>打开 <strong>全部事项…</strong>，就能找七天以外的安排。忘了哪天交稿？搜「初稿」就好。还可以按分栏或已读入的日历搜索，在 <strong>待办</strong>、<strong>已结束</strong> 和 <strong>已完成</strong> 之间切换。</p>
+<figure class="shot library"><button class="zoom" aria-label="放大图片"><img loading="lazy" src="Docs/Images/library-zh.png" alt="全部事项窗口。顶部可以切换待办、已结束和已完成，也可以搜索或按分栏筛选"></button><figcaption>全部事项窗口。顶部可以切换待办、已结束和已完成，也可以搜索或按分栏筛选</figcaption></figure>
+<p>交稿了，在便签或 <strong>全部事项</strong> 里点「提交初稿」前的小圆圈。想恢复，去 <strong>已完成</strong> 里再点一次。在知更里新建的截止事项和行程都可以这样打勾。完成状态只记在本机。</p>
+<h3>不小心删掉了怎么办</h3>
+<p>在周历里，先保存或取消草稿，选中可编辑的事项，再按 <strong>Delete</strong> 或 <strong>Fn + Delete</strong>。删除生日和纪念日时，知更会先请你确认是否删除整个年度系列。</p>
+<p><strong>每删一条，都有 10 秒可以撤销。</strong> 点周历底部的 <strong>撤销</strong>，或右击便签，选择带有事项标题的 <strong>撤销删除</strong>。连续删了好几条，可以在周历或 <strong>全部事项</strong> 中反复按 <strong>⌘Z</strong>，从最近一条开始逐条恢复仍在倒计时的事项。</p>
+<p>倒计时结束才会提交删除。<strong>已关联的事项会从原日历中删除。</strong> 如果这时选择退出，知更会等倒计时和删除操作都结束后再退出。</p>
+</section><section id="zh-6"><h2><span>06</span>给两栏取名字</h2><p>右击便签，打开 <strong>便签分栏…</strong>。试着把「工作」改成「项目」，选薰衣草紫，再把「生活」改成「日常」，配薄荷绿。便签、周历和列表都会跟着变。</p>
+<figure class="shot columns"><button class="zoom" aria-label="放大图片"><img loading="lazy" src="Docs/Images/columns-zh.png" alt="分栏设置。第一栏叫项目，选了薰衣草紫，第二栏叫日常，选了薄荷绿"></button><figcaption>分栏设置。第一栏叫项目，选了薰衣草紫，第二栏叫日常，选了薄荷绿</figcaption></figure>
+<p>名称留空就沿用当前语言的默认名。点 <strong>恢复默认</strong> 会同时还原这一栏的名称和颜色。改名、换色或切换语言都不会移动事项。自己取的名字也会原样保留，直到你修改或重置它。</p>
+</section><section id="zh-7"><h2><span>07</span>连接 Mac 日历（可选）</h2><p>只想在这台 Mac 上记事，可以跳过这一节。需要分开保存时，可以让工作安排进入 iCloud，生活安排留在本机。</p>
+<p><strong>图中的日历和测试账户都是模拟的。</strong> 真实账户的授权、读写和跨设备同步尚未验证。连接自己的日历后，保存、拖动或删除关联事项会更改原日历。想先熟悉操作，可以继续用 <strong>仅存本机</strong>。</p>
+<h3>先决定要不要授权</h3>
+<ol>
+<li>从菜单选择 <strong>连接 Mac 日历…</strong>。打开这一页不会请求权限，直接关掉也可以继续用知更。</li>
+<li>确认想用的日历已经出现在 Mac 的「日历」应用里。如果没看到，点 <strong>互联网账户…</strong>，在 Mac 上添加账户并开启日历。</li>
+<li>准备好后，点页内的 <strong>连接 Mac 日历</strong>，按系统提示允许 <strong>完全访问</strong>。若之前拒绝过，点 <strong>打开日历隐私设置</strong> 修改权限，再回到知更点 <strong>刷新</strong>。</li>
+</ol>
+<figure class="shot connect"><button class="zoom" aria-label="放大图片"><img loading="lazy" src="Docs/Images/connect-zh.png" alt="初次连接前的设置页。上方说明仅用知更，下面有连接 Mac 日历和互联网账户按钮"></button><figcaption>初次连接前的设置页。上方说明仅用知更，下面有连接 Mac 日历和互联网账户按钮</figcaption></figure>
+<h3>再选保存位置和显示来源</h3>
+<p>首次连接后，两栏仍然只存本机，也不会自动勾选任何日历。以后可以从菜单里的 <strong>日历与保存位置…</strong> 回到这里。</p>
+<figure class="shot calendars"><button class="zoom" aria-label="放大图片"><img loading="lazy" src="Docs/Images/calendars-zh.png" alt="模拟账户示例。工作存入 iCloud 的项目安排，生活存入 Google 的周末计划，家庭日历只读"></button><figcaption>模拟账户示例。工作存入 iCloud 的项目安排，生活存入 Google 的周末计划，家庭日历只读</figcaption></figure>
+<ul>
+<li><strong>新事项保存位置</strong>　图中「工作」存入 iCloud 的「项目安排」，「生活」存入 Google 的「周末计划」。两栏也可以选同一日历，或让任一栏 <strong>仅存本机</strong>。只读、订阅和系统生日日历不能作为保存位置。</li>
+<li><strong>显示哪些日历</strong>　勾选想在知更里看到的日历。比如想看看家人的安排，就勾选只读的「家庭」。需要时开启 <strong>显示他人发来的邀请</strong>。读入的日程优先按你的手动分栏显示，其次按标题分类，都没匹配上才用右侧的默认栏。</li>
+<li><strong>保存到</strong>　新建时可以只为这一条另选位置。若选择跟随分栏，知更会按草稿当前所属的栏，使用打开草稿时该栏的设置。保存前再看一眼按钮旁的实际目标。</li>
+</ul>
+<p>取消勾选会停止读入该日历的日程和后续变化。知更里创建的事项仍保留，写入目标也不变。知更通常读取过去 30 天、今天、未来 90 天和正在查看的日期。<strong>全部事项</strong> 只搜索已载入的数据。</p>
+<p><strong>修改标题或时间、拖动改期、删除日历事项，都会更改原日历。</strong> 账户负责跨设备同步。改分栏、换默认保存位置都不会迁移旧事项，本机事项仍留在本机。邀请、外部重复日程和其他受保护的日程在知更里只读，请到原日历中修改。</p>
+<h3>断开连接或遇到保存问题</h3>
+<ul>
+<li><strong>断开连接</strong> 会停止日历读写，保留原来的显示选择、保存位置、日历事件和本机记录。要离线新建，请把对应栏或新草稿改为 <strong>仅存本机</strong>。要撤销系统授权，请前往 <strong>系统设置 → 隐私与安全性 → 日历</strong>。</li>
+<li>原日历不可用或权限不足时，知更不会自动改存别处。先留着草稿，恢复权限并刷新。新事项也可以手动改选其他位置，已有事项需恢复对原日历的访问。</li>
+<li>若提示已提交到日历但本机缓存未更新，请先刷新并核对原日历，避免重复添加。</li>
+</ul>
+</section><section id="zh-8"><h2><span>08</span>给周历换一幅风景</h2><p>打开 <strong>周历背景与便签外观…</strong>。图里选了「林间木屋」。十二幅插画里还有清晨的松林、晚风里的帆船。点一下就能换背景，下次打开会沿用你的选择。喜欢素净一点，也可以选 <strong>蓝灰纯色</strong>。</p>
+<figure class="shot appearance"><button class="zoom" aria-label="放大图片"><img loading="lazy" src="Docs/Images/appearance-zh.png" alt="外观设置。上方可以选纯色和周历插画，下方是桌面便签不透明度滑块"></button><figcaption>外观设置。上方可以选纯色和周历插画，下方是桌面便签不透明度滑块</figcaption></figure>
+<p>想让桌面背景透出一点，可以像图里这样，把 <strong>桌面便签不透明度</strong> 调到 86%。点 <strong>还原便签</strong> 恢复完全不透明。周历始终保持不透明。</p>
+</section><section id="zh-9"><h2><span>09</span>给知更鸟戴上圣诞帽</h2><p>普通外观已经能使用全部日程功能。「圣诞节」皮肤包 <code>Christmas.robinskin</code> 单独提供，普通版不含此包。知更尚未接入商店，导入和使用皮肤都可以离线完成。</p>
+<h3>导入皮肤</h3>
+<p>点菜单栏的知更鸟或右击便签，选择 <strong>皮肤…</strong>，也可以在设置里切到 <strong>皮肤</strong>。点 <strong>导入皮肤…</strong>，选择 <code>Christmas.robinskin</code> 文件。</p>
+<figure class="shot plain"><button class="zoom" aria-label="放大图片"><img loading="lazy" src="Docs/Images/plain-zh.png" alt="导入前的皮肤设置。普通外观下方有导入皮肤按钮"></button><figcaption>导入前的皮肤设置。普通外观下方有导入皮肤按钮</figcaption></figure>
+<p>导入成功，小鸟就戴上了红帽子。知更会记住你的选择，重启后继续使用。想让窗内飘一点雪，在 <strong>窗内飘雪</strong> 里选 <strong>小雪</strong>，也可选 <strong>大雪</strong> 或 <strong>关闭</strong>。</p>
+<figure class="shot skins"><button class="zoom" aria-label="放大图片"><img loading="lazy" src="Docs/Images/skins-zh.png" alt="导入圣诞节皮肤后，窗边有小灯和戴红帽的知更鸟，下方是九枚可选音乐的贴纸"></button><figcaption>导入圣诞节皮肤后，窗边有小灯和戴红帽的知更鸟，下方是九枚可选音乐的贴纸</figcaption></figure>
+<h3>给小橘猫点一首歌</h3>
+<p>皮肤不含音乐，贴纸默认无声。想听小橘猫弹哪首曲子，由你来选。</p>
+<ol>
+<li>在 <strong>装饰音乐</strong> 里点小橘猫，选 <strong>自选本地音乐…</strong>，挑一个已下载到本机的音频文件。</li>
+<li>把 <strong>点击装饰</strong> 设为 <strong>有声</strong>。点窗口边缘的小橘猫，播放开头最多 15 秒。再点一次就会停下来。</li>
+<li>九枚贴纸可以各选一首，没选的仍然无声。请把原文件留在原处。<strong>恢复静音</strong> 只清除当前贴纸的选择，保留音乐文件。</li>
+</ol>
+<h3>收起或移除皮肤</h3>
+<p>关闭顶部开关就能回到普通外观，保留皮肤设置。重新打开开关，继续用原来的皮肤。也可以从 <strong>已安装</strong> 中选择另一款。</p>
+<p>想卸载，选中皮肤，点 <strong>移除皮肤…</strong> 并确认。知更会删除安装副本和这款皮肤的设置，保留原皮肤包、音乐文件和日程。若提示相同标识的皮肤已存在，请先确认是否愿意清除原有皮肤设置。想保留设置就继续用当前皮肤。更多细节见<a href="#zh-pack">皮肤包说明</a>。</p>
+<p><strong>提示有同名文件，列表里却找不到皮肤？</strong> 先在知更菜单中选 <strong>打开数据文件夹</strong>，再退出知更。打开 <code>Skins</code>，只把提示里点名的文件备份到别处，再将它移出 <code>Skins</code>。如果是链接，只移动链接本身。重新打开知更，从原先下载的皮肤包导入。拿不准时，先用普通外观，保留原文件。</p>
+</section><section id="zh-10"><h2><span>10</span>常用快捷键</h2><table>
+<thead>
+<tr>
+<th>按键</th>
+<th>使用范围</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>⌘N</td>
+<td>在周历或全部事项中新建</td>
+</tr>
+<tr>
+<td>⌘← / ⌘→</td>
+<td>周历前移或后移一天</td>
+</tr>
+<tr>
+<td>⌘T</td>
+<td>周历回到今天</td>
+</tr>
+<tr>
+<td>⌘R</td>
+<td>在周历中刷新已连接的日历</td>
+</tr>
+<tr>
+<td>Esc</td>
+<td>拖动过程中取消改期</td>
+</tr>
+<tr>
+<td>Delete / Fn + Delete</td>
+<td>在周历删除选中的普通事项</td>
+</tr>
+<tr>
+<td>⌘Z</td>
+<td>在周历或全部事项中撤销最近一次仍可恢复的删除</td>
+</tr>
+</tbody>
+</table>
+<p>快捷键仅在相应窗口中生效。编辑文字时，删除键和 <strong>⌘Z</strong> 作用于文字。</p>
+</section><section id="zh-11"><h2><span>11</span>认识小猫米耶</h2><p>嘘——绿白条纹的篷子底下，有一团小小的红色毛球。点菜单栏的知更鸟，选 <strong>关于知更…</strong>，就能见到 <strong>Chez Emily</strong> 的猫店长米耶。</p>
+<p>米耶今天也给自己留了两条便签。工作栏写着「看店」，生活栏写着「看店的时候，顺便睡一小觉」。小鸟把两条都记好了。</p>
+<figure class="shot about"><button class="zoom" aria-label="放大图片"><img loading="lazy" src="Docs/Images/about-zh.png" alt="米耶把尾巴卷成了一个小圈。窗口底部有版本号和许可入口"></button><figcaption>米耶把尾巴卷成了一个小圈。窗口底部有版本号和许可入口</figcaption></figure>
+<h3>想给自己的小鸟添点本领吗？</h3>
+<p>欢迎下载知更的源码，动手把它改成自己喜欢的样子。比如，给小鸟换一身你最喜欢的颜色。自己用，或只在公司内部用，通常不用把改动公开。</p>
+<p><strong>可以商用，也可以收费，但不能把修改版闭源出售。</strong> 无论免费分享还是收费出售，向别人分发修改版时，都要沿用 GPL 第 3 版，保留相关声明，标明改动和日期。如果提供的是编译好的应用，也要按许可让接收者取得这个版本的完整对应源码。</p>
+<p>窗口底部的 <strong>1.0.0 (1)</strong> 是版本号和构建编号。下面一行是 <strong>Copyright © 2026 Chez Emily</strong>。点 <strong>GPL-3.0-only</strong> 可以查看许可全文和版权说明。源码包里的 <code>LICENSE</code>、<code>NOTICE.md</code> 和 <code>BRAND.md</code> 也有相应说明。再分发时请保留必要的来源和版权信息。建议注明修改版由谁维护。原作者署名不代表 Chez Emily 为修改版背书。</p>
+</section><section id="zh-12"><h2><span>12</span>备份、换版本与卸载</h2><h3>先把本机安排收好</h3>
+<ol>
+<li>在知更菜单中选 <strong>打开数据文件夹</strong>，留着「访达」窗口，再选 <strong>退出知更</strong>。等菜单栏里的小鸟消失。</li>
+<li>回到刚才的「访达」窗口，按 <a href="https://support.apple.com/zh-cn/102650">⌘↑ 回到上一级</a>。选中 <code>RobinDesktop</code> 文件夹，按 <strong>⌘C</strong> 复制。</li>
+<li>在源码和应用文件夹以外的安全位置，新建一个以备份日期命名的空文件夹。打开它，按 <strong>⌘V</strong> 粘贴。备份可能含有会议链接，请妥善保管。</li>
+</ol>
+<p>本机数据保存在 <code>~/Library/Application Support/RobinDesktop/</code>。<code>deadlines.json</code> 是主文件，后续保存时，<code>deadlines.backup.json</code> 会保留上一次的数据。</p>
+<p>分栏名称、语言和音乐文件位置等偏好另存于 <code>local.chezemily.robin</code>。复制数据文件夹不会备份这些偏好、系统日历账户和个人音频。知更不会自动注册登录项。</p>
+<h3>换个新版本</h3>
+<p><strong>知更 1.0.0 的数据和偏好与早期测试版、个人版相互独立。</strong> 首次打开不会自动迁移旧记录。想保留以前的安排，请先用原来的版本打开数据文件夹，单独备份。</p>
+<ol>
+<li>先备份并退出正在使用的版本。把新版 ZIP 放进新建的空文件夹，解压后按第一章的方法生成应用。每个版本用各自的文件夹，保留旧应用和备份。</li>
+<li>一次只打开一个版本。在 <strong>关于知更…</strong> 里核对版本，再检查本机日程和日历保存位置。若应有的记录缺失，请先退出，保留原文件和备份，避免重复新建或覆盖数据。</li>
+</ol>
+<h3>想卸载时</h3>
+<p>先按上面的步骤备份并退出知更。在「访达」找到你放好的「知更」（<code>Robin Desktop.app</code>），只把这份应用拖到废纸篓。详见 <a href="https://support.apple.com/zh-cn/102610">Apple 的卸载说明</a>。</p>
+<p>移除应用会保留本机数据、偏好设置和原日历里的日程。若要撤销日历权限，到 <strong>系统设置 → 隐私与安全性 → 日历</strong> 里操作。如果以后还想用知更，记得留好数据文件夹。</p>
+</section><details id="zh-notes"><summary>首版发布说明</summary><h2>知更 · Robin 1.0.0 (1)</h2>
+<p><strong>Chez Emily</strong> · 适用于搭载 Apple 芯片、运行 macOS 14 或更高版本的 Mac。</p>
+<p>这个版本提供源码包和可选的独立皮肤，不含预编译应用。你的 Mac 会生成 <code>Robin Desktop.app</code> 并在本机临时签名。应用未经 Apple 公证。无需写代码或加入 Apple 开发者计划。</p>
+<h2>首版功能</h2>
+<ul>
+<li><strong>桌面与周历</strong>　用两栏便签查看从今天起 3 天或 7 天的安排。周历支持连续 5 至 9 天、单栏筛选、拖动改期和调整时长。每次删除都有独立的 10 秒撤销时间。</li>
+<li><strong>双语录入</strong>　支持简体中文和英文界面，可从短句或单条会议通知中提取安排。截止事项、普通及全天行程、生日和纪念日可以一起查看。</li>
+<li><strong>本机保存与可选日历</strong>　默认两栏只存本机。主动连接 Mac 日历后，可分别指定两栏的保存位置，或为单条新事项另选目标。日历显示范围独立设置，切换分栏或断开连接不会迁移事项。</li>
+<li><strong>关于知更</strong>　从菜单选 <strong>关于知更…</strong>，能看到 Chez Emily 的红猫米耶、工作室署名、版本号和许可信息。菜单栏和应用图标上是知更鸟。</li>
+<li><strong>外观与皮肤</strong>　两栏可以独立改名、换色。普通版提供纯色与十二幅周历插画。可离线导入独立皮肤包，切回普通外观或移除皮肤。知更会记住重启前的选择。</li>
+</ul>
+<h2>从源码包开始</h2>
+<p>确认压缩包来源可信，双击解压。打开 <code>Robin</code> 文件夹，双击 <code>Start Here.html</code> 离线阅读图文指南。双击同一文件夹中的 <code>Build Robin.command</code> 自动编译。首次构建可能需要安装 Apple 命令行工具，详见指南第一章。</p>
+<p>「访达」会选中 <code>Build/Robin Desktop.app</code>，中文系统中显示为「知更」，英文系统中显示为 <strong>Robin Desktop</strong>。把它拖到「应用程序」或自己的文件夹，再双击打开。遇到同名项目请取消操作，换个空文件夹。</p>
+<table>
+<thead>
+<tr>
+<th>文件</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Robin-1.0.0-Source.zip</code></td>
+<td>普通版源码、双击构建助手和离线图文指南</td>
+</tr>
+<tr>
+<td><code>Christmas.robinskin</code></td>
+<td>可选的「圣诞节」皮肤，单独提供，普通版源码包不含此文件</td>
+</tr>
+<tr>
+<td><code>Robin-Christmas-1.0.0-Source.zip</code></td>
+<td>「圣诞节」皮肤的独立源码包。导入皮肤时无需此包</td>
+</tr>
+</tbody>
+</table>
+<p>在菜单的 <strong>皮肤… → 导入皮肤…</strong> 中选取皮肤包即启用。没有接入商店。皮肤包不含音乐，九枚贴纸可以分别选用本机音频，默认静音。</p>
+<h2>已知限制与验证范围</h2>
+<ul>
+<li>日历测试使用模拟账户，展示图使用模拟数据。真实账户的授权、读写、跨设备同步和重新签名后的权限保持情况仍待验证。主动保存、拖动改期或删除已连接日历中的日程会造成真实更改。</li>
+<li>只读日历、订阅和系统生日日历不能作为保存目标。邀请和外部重复日程请在原日历修改。知更只载入近期和当前查看范围内的日程。</li>
+<li>自动识别可能遗漏日期、时长或地点，保存前请核对。会议链接可能带入会密码，写入共享日历前请确认可见范围。</li>
+<li>生日和纪念日按公历每年重复，农历仅供查看。中国大陆放假与调休安排表覆盖 2025 至 2027 年，清明日期根据太阳位置在本机估算，覆盖 2025 至 2040 年。放假安排以官方通知为准。</li>
+<li>本机数据位于 <code>~/Library/Application Support/RobinDesktop/</code>，偏好设置另存于 <code>local.chezemily.robin</code>。两者与早期测试版、个人版相互独立，不会自动迁移。换版本前请先备份，详见使用说明最后一章。</li>
+</ul>
+<h2>许可与署名</h2>
+<p>Copyright © 2026 Chez Emily</p>
+<p>知更采用 <strong>GPL-3.0-only</strong>，允许商用。分发修改版须沿用 GPL 第 3 版，保留必要的版权、来源和许可声明，注明改动和日期。分发编译好的应用时，须按许可提供完整对应源码。署名不代表 Chez Emily 为修改版背书。详见许可全文、版权与变更声明和品牌说明。</p>
+</details>
+    <details id="zh-pack"><summary>皮肤包和安装位置</summary><p>普通版自带完整的便签、周历、分栏、背景和日历设置。无需下载皮肤。要试用皮肤，请单独取得一个 <code>.robinskin</code> 文件，在菜单栏或便签右键菜单中选择 <strong>皮肤… → 导入皮肤…</strong>。导入只复制通过校验的文件，不联网、运行脚本或申请日历权限。</p>
+<ul>
+<li>在 <strong>已安装</strong> 中选择皮肤会立即启用。关闭顶部开关可恢复普通外观，再次开启会沿用原设置。音频选择、声音开关和雪量按皮肤分别保存。</li>
+<li>选择 <strong>移除皮肤…</strong> 并确认后，会恢复普通外观，删除该皮肤的安装副本与偏好。下载的原包、本机音乐和日程均保留。相同 ID 的皮肤不能直接覆盖，替换前需先移除旧版。</li>
+<li>1.0.0 源码版把副本保存在 <code>~/Library/Application Support/RobinDesktop/Skins/</code>。启动时会忽略损坏的文件。如果上次选用的皮肤不可用，会使用普通外观。</li>
+<li>圣诞包可单独使用 <code>Robin-Christmas-1.0.0-Source.zip</code> 构建，在解压后的 <code>Robin-Christmas</code> 文件夹中运行 <code>./Skins/Christmas/build.sh &quot;$PWD/Build/Christmas.robinskin&quot;</code>。普通版源码独立构建，无需此目录。皮肤的分发授权和署名需随各自的作品提供。</li>
+</ul>
+</details>
+    <footer>© 2026 Chez Emily　·　Robin 1.0.0　·　GPL-3.0-only　 <a href="#top">回到开头 ↑</a></footer></main></div></div><div class="edition" data-lang="en" lang="en" hidden>
+    <header><div class="brand"><img alt="Miel the cat" src="Resources/chez-emily-product.png"><div>Robin · 知更<small>Chez Emily</small></div></div>
+    <button class="lang" data-to="zh">简体中文 <span aria-hidden="true">↗</span></button></header>
+    <div class="spread"><aside><details open><summary>Contents</summary><nav><a href="#en-1"><span>01</span>Open Robin for the first time</a><a href="#en-2"><span>02</span>Find a spot for your note</a><a href="#en-3"><span>03</span>Type a plan in one line</a><a href="#en-4"><span>04</span>Find a free hour in Week</a><a href="#en-5"><span>05</span>Find an item and check it off</a><a href="#en-6"><span>06</span>Give each column a name</a><a href="#en-7"><span>07</span>Connect Mac calendars (optional)</a><a href="#en-8"><span>08</span>Choose a background for Week</a><a href="#en-9"><span>09</span>Give Robin a Santa hat</a><a href="#en-10"><span>10</span>Keyboard shortcuts</a><a href="#en-11"><span>11</span>Meet Miel</a><a href="#en-12"><span>12</span>Back up, update or uninstall</a></nav></details></aside>
+    <main><div class="welcome"><small>Desktop notes & week view　·　macOS</small><h1>A little guide to Robin</h1><p>Hi, I’m Robin. I’ll be in your Mac’s menu bar, with a little note on your desktop to keep the next few days in sight.</p>
+<p>The schedules and accounts shown here are examples. Try <strong>Robin Only</strong> to start. Both columns work offline and keep your plans after a restart. Local items don’t sync to other devices.</p>
+<ol class="route"><li><b>1</b><div><strong>Read this guide</strong><code>Start Here.html</code></div></li><li><b>2</b><div><strong>Double-click to build</strong><code>Build Robin.command</code></div></li><li><b>3</b><div><strong>Move out of Build, then open</strong><code>Robin Desktop.app</code></div></li></ol>
+    <div class="tip">Select any picture for a closer look.</div></div>
+    <section id="en-1"><h2><span>01</span>Open Robin for the first time</h2><h3>Check your Mac</h3>
+<p>Choose <strong>About This Mac</strong> from the Apple menu at the top left. You’ll need <a href="https://support.apple.com/en-us/116943">a Mac with Apple silicon</a> running macOS 14 or later. If you see an Intel processor, this edition won’t run on your Mac.</p>
+<p>Robin 1.0.0 comes as a source archive without a prebuilt app. Double-click the included helper and your Mac turns those files into an app. <strong>You don’t need to write code or join the Apple Developer Program.</strong> Your Mac signs the app locally. Apple hasn’t notarized it.</p>
+<h3>From a ZIP file to your first note</h3>
+<ol>
+<li><strong>Find your copy.</strong> All you need to start is <code>Robin-1.0.0-Source.zip</code>. If you saved it from your browser, look under <strong>Downloads</strong> in the Finder sidebar. Check that you trust the source before opening it.</li>
+<li><strong>Double-click the ZIP.</strong> If your browser already unpacked it, skip straight to the <code>Robin</code> folder in Finder. Keep <code>Start Here.html</code> and <code>Build Robin.command</code> there with the other files. Double-click <code>Start Here.html</code> to read this guide offline in your browser.</li>
+<li><strong>Build Robin.</strong> Double-click <code>Build Robin.command</code> in the same folder. Terminal opens and your Mac builds the app. Leave the window open. The <code>[3/3]</code> step can take a few minutes. The helper doesn’t require <code>sudo</code> or ask for a password.</li>
+<li><strong>Wait for Finder.</strong> When you see “Build complete”, Finder selects <code>Build/Robin Desktop.app</code>. If Finder doesn’t appear, open the <code>Build</code> folder inside <code>Robin</code>. Press Return when prompted in Terminal. The helper won’t install or launch the app.</li>
+<li><strong>Pick a spot for Robin.</strong> Drag the selected app to Applications or a folder of your own, then double-click to open it. If Finder asks to replace an existing app, cancel and choose an empty folder.</li>
+</ol>
+<p>Finder displays the name <strong>Robin Desktop</strong> in English and <strong>知更</strong> in Simplified Chinese. It may hide file extensions such as <code>.html</code>, <code>.command</code> or <code>.app</code>. To check the full name, select the file, press <strong>⌘I</strong> and look under <strong>Name &amp; Extension</strong>.</p>
+<p>To read this guide again, open the extracted <code>Robin</code> folder and double-click <code>Start Here.html</code>. Keep it with the <code>Docs</code> folder so the pictures stay in place.</p>
+<h3>Save a plan on this Mac</h3>
+<p>Look for a little robin in your menu bar. Click it to open the menu. Right-clicking or Control-clicking the note opens the same menu. If you’ve hidden the note, click the bird to bring it back.</p>
+<p>Fresh installs start in <strong>Robin Only</strong> mode. No calendar permission is needed. Click <strong>+</strong> at the top right of the note and type “Tomorrow 14:00–15:00 Team meeting”. If you’ve connected calendars before, choose <strong>On This Mac</strong> under <strong>Save to</strong>. Check the date and time, then click <strong>Save</strong>.</p>
+<p>Robin follows your system language by default. Choose <strong>语言 / Language</strong> or click the globe in settings to switch between English, Simplified Chinese, and <strong>System Default</strong>.</p>
+<details class="help"><summary>If something gets in the way</summary>
+<ul>
+<li><strong>Apple Command Line Tools are missing.</strong> Press Return to finish when prompted. Use <strong>⌘ + Space</strong> to find and open Terminal. Press <strong>⌘N</strong> for a new window, type <code>xcode-select --install</code>, and press Return. Follow Apple’s installer, then double-click <code>Build Robin.command</code> again. You’ll need an internet connection to download the tools. A full Xcode installation is optional. See <a href="https://developer.apple.com/documentation/xcode/installing-the-command-line-tools/">Apple’s installation guide</a>.</li>
+<li><strong>You see a Swift or SDK error.</strong> Robin needs Apple Swift with support for the language features in this release, plus the macOS 14 SDK or later. Check <strong>System Settings → General → Software Update</strong> for compatible tool updates. Install the updates for Command Line Tools. If you already have Xcode, open it to finish setup, then try again.</li>
+<li><strong>A file is missing or the folder is read-only.</strong> Use Finder to unzip a fresh copy into a folder where you can save files. Keep the helper with the other files. If you see “The build failed”, check free disk space and tool updates. Remove usernames and personal paths before sharing error messages.</li>
+<li><strong>macOS can’t verify the developer or check the software.</strong> Pause and confirm the source and integrity of the file with the provider. If you’re unsure, don’t run it. Check <a href="https://support.apple.com/en-us/102445">Apple’s guide to opening apps safely</a> for your alert. Keep macOS security protections on.</li>
+<li><strong>macOS says a file is damaged, will harm your Mac, or contains malware.</strong> Stop using that copy and contact the provider. Don’t try to bypass the warning. If your organization restricts software on your Mac, ask your administrator.</li>
+</ul>
+</details></section><section id="en-2"><h2><span>02</span>Find a spot for your note</h2><p>Choose <strong>3 days</strong> at the top. Each row is a day, starting with today. Read across Work and Life for a design review at 2 pm and a run in the park at 5:30.</p>
+<figure class="shot compact"><button class="zoom" aria-label="Enlarge image"><img loading="lazy" src="Docs/Images/compact-en.png" alt="Three-day note with Work and Life side by side and controls for days, Week, and adding an item at the top"></button><figcaption>Three-day note with Work and Life side by side and controls for days, Week, and adding an item at the top</figcaption></figure>
+<p>Click <strong>7 days</strong> to spread the week across your desktop. Spot the orange flag for “Send draft” and the pink cake for Grandma. The menu also offers <strong>Expand to 7 Days</strong> and <strong>Collapse to 3 Days</strong>.</p>
+<figure class="shot notes"><button class="zoom" aria-label="Enlarge image"><img loading="lazy" src="Docs/Images/notes-en.png" alt="Seven-day note with Work and Life in separate rows, an orange flag for the deadline, and a birthday cake"></button><figcaption>Seven-day note with Work and Life in separate rows, an orange flag for the deadline, and a birthday cake</figcaption></figure>
+<ul>
+<li><strong>Move the note.</strong> Choose <strong>Unlock Position</strong>, drag the month label, and release to lock it in place. The menu also offers <strong>Keep on Top</strong> and <strong>Reset Position</strong>.</li>
+<li><strong>See more.</strong> Click a number like <strong>+1</strong> to expand the three-day note. In the seven-day view, click a count to see the full day.</li>
+<li><strong>Tuck the note away.</strong> Click the crossed-out eye at the top right. Click the robin in the menu bar to bring it back.</li>
+</ul>
+</section><section id="en-3"><h2><span>03</span>Type a plan in one line</h2><ol>
+<li>Click <strong>+</strong> at the top right of the note to start a deadline in Week. You can also click a date to start there, or <strong>+</strong> in an empty cell to pick both day and column.</li>
+<li>Type “Tomorrow 14:00–15:00 Team meeting” in the new item panel. Give Robin a moment to fill in the details, or click <strong>Extract</strong>.</li>
+<li>Robin recognizes the time range as an event. Check that “Team meeting” is in Work for tomorrow from 2 to 3 pm, then click <strong>Save</strong>.</li>
+</ol>
+<figure class="shot quick-entry"><button class="zoom" aria-label="Enlarge image"><img loading="lazy" src="Docs/Images/quick-entry-en.png" alt="Quick entry in Week with Team meeting in Work from 14:00 to 15:00 tomorrow"></button><figcaption>Quick entry in Week with Team meeting in Work from 14:00 to 15:00 tomorrow</figcaption></figure>
+<p>Use English or Chinese in either interface. Robin recognizes relative dates like “tomorrow”, weekdays, month names, and AM or PM.</p>
+<table>
+<thead>
+<tr>
+<th>Type this</th>
+<th>Look for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Grant report due tomorrow at 5 pm</td>
+<td>A deadline tomorrow at 17:00</td>
+</tr>
+<tr>
+<td>明晚七点半打羽毛球，两小时</td>
+<td>A badminton session tomorrow from 19:30 to 21:30</td>
+</tr>
+</tbody>
+</table>
+<h3>Paste a meeting notice</h3>
+<p>Copy one meeting or lecture notice and click <strong>Paste</strong> in a new draft. Robin processes the text on your Mac to extract the title, date, time, location, meeting ID, and link. It recognizes some common English notice formats too.</p>
+<p>Check the selected date or duration if the notice omits either. Review recurring plans and ambiguous times individually. If a warning appears, correct the details and select <strong>I’ve checked the details</strong>.</p>
+<p><strong>Meeting links can include passcodes.</strong> When you see <strong>Syncs to calendar</strong>, the new event will include the location, meeting ID, and full link. Anyone who can see the calendar may see that passcode. Check who has access, or choose <strong>On This Mac</strong> under <strong>Save to</strong>.</p>
+</section><section id="en-4"><h2><span>04</span>Find a free hour in Week</h2><p>Click <strong>Week</strong> on the note or choose <strong>Open Week…</strong> from the menu. Tea with a friend between the design review and the park run? Double-click an empty slot or drag across a stretch of time to add an event.</p>
+<figure class="shot week"><button class="zoom" aria-label="Enlarge image"><img loading="lazy" src="Docs/Images/week-en.png" alt="Week with an all-day row at the top and a two-hour gap between Design review and Park run"></button><figcaption>Week with an all-day row at the top and a two-hour gap between Design review and Park run</figcaption></figure>
+<ul>
+<li><strong>Look ahead.</strong> Show five to nine consecutive days and filter by column. Swipe sideways or drag a date heading horizontally. Click a heading for that day’s plans. Use <strong>−</strong> and <strong>+</strong> at the bottom to adjust row height.</li>
+<li><strong>Reschedule.</strong> Click an item to view or edit it. Save or cancel drafts before dragging. Drag a block to move it. Pull the top or bottom of an event to adjust its start or end in 15-minute steps. All-day events move sideways.</li>
+<li><strong>Changed your mind?</strong> Press <strong>Esc</strong> during a drag to cancel. <strong>Letting go submits the change</strong> and updates the original calendar for a linked item. Birthdays, anniversaries, and read-only events can’t be dragged.</li>
+</ul>
+<h3>Pick the right kind of item</h3>
+<table>
+<thead>
+<tr>
+<th>For a plan like this</th>
+<th>Choose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Send a draft by 3:30</td>
+<td><strong>Deadline</strong> with a single due time. An orange flag marks it in Week. Saving it to a calendar creates a one-minute marker at the due time</td>
+</tr>
+<tr>
+<td>Go for a run</td>
+<td><strong>Event</strong> with a start and end</td>
+</tr>
+<tr>
+<td>Spend a few days away</td>
+<td>Double-click the all-day row or select <strong>All day</strong> for an event. The end date counts too</td>
+</tr>
+<tr>
+<td>Remember a special date</td>
+<td><strong>Birthday</strong> or <strong>Anniversary</strong>. These appear in pink in the second column and repeat yearly on the Gregorian calendar. February 29 appears only in leap years</td>
+</tr>
+</tbody>
+</table>
+<p>When you first save a birthday or anniversary to a calendar, the series starts with the next occurrence. <strong>Edits and deletions affect the entire yearly series.</strong> Lunar dates and holiday labels are there for reference. See the <a href="#en-notes">release notes</a> for the years covered.</p>
+</section><section id="en-5"><h2><span>05</span>Find an item and check it off</h2><p>Open <strong>All Items…</strong> to look beyond the next seven days. Switch between <strong>Pending</strong>, <strong>Ended</strong>, and <strong>Done</strong>. Search by title, column, or imported calendar. Can’t remember when you promised that draft? Try searching for “draft”.</p>
+<figure class="shot library"><button class="zoom" aria-label="Enlarge image"><img loading="lazy" src="Docs/Images/library-en.png" alt="All Items with tabs for Pending, Ended, and Done, a search field, and a column filter"></button><figcaption>All Items with tabs for Pending, Ended, and Done, a search field, and a column filter</figcaption></figure>
+<p>Once you’ve sent it, click the circle beside “Send draft” in the note or in <strong>All Items</strong>. To bring it back, click the circle again under <strong>Done</strong>. This works for deadlines and events you create in Robin. Completion stays local to Robin.</p>
+<h3>Undo an accidental deletion</h3>
+<p>To delete an item in Week, save or cancel any draft, select an editable item, and press <strong>Delete</strong> or <strong>Fn + Delete</strong>. For a birthday or anniversary, Robin asks you to confirm deletion of the whole yearly series.</p>
+<p><strong>You have 10 seconds for each deletion.</strong> Click <strong>Undo</strong> at the bottom of Week, or right-click the note and choose <strong>Undo Delete</strong> with the item title. In Week or All Items, press <strong>⌘Z</strong> repeatedly to restore pending deletions, most recent first.</p>
+<p>Robin submits each deletion when its timer runs out. Deleting a linked event removes it from its original calendar. If you quit with a deletion pending, Robin waits for it to finish.</p>
+</section><section id="en-6"><h2><span>06</span>Give each column a name</h2><p>Right-click the note and choose <strong>Note Columns…</strong>. Try renaming Work to Projects and Life to Personal. Pick a color for each. Your choices appear on the note, in Week, and in All Items.</p>
+<figure class="shot columns"><button class="zoom" aria-label="Enlarge image"><img loading="lazy" src="Docs/Images/columns-en.png" alt="The first column is named Projects in lavender, and the second is Personal in mint"></button><figcaption>The first column is named Projects in lavender, and the second is Personal in mint</figcaption></figure>
+<p>Leave a name blank for the default in your language. <strong>Reset</strong> restores that column’s name and color. These changes never move items. Custom names stay as you typed them when you switch languages.</p>
+</section><section id="en-7"><h2><span>07</span>Connect Mac calendars (optional)</h2><p>You can skip this section if you keep everything on this Mac. To split things up, you could save Work to iCloud while keeping Life local.</p>
+<p><strong>The screenshots and tests use simulated calendars.</strong> We haven’t verified permissions, reading, writing or cross-device sync with real accounts. Saving, dragging or deleting a linked event changes its original calendar. To practice, keep <strong>On This Mac</strong> selected.</p>
+<h3>Choose whether to grant access</h3>
+<ol>
+<li>Choose <strong>Connect Mac Calendars…</strong> from the menu. Opening this page doesn’t request permission. You can close it and keep using Robin offline.</li>
+<li>Check that the calendars you want appear in the Calendar app on your Mac. If one is missing, click <strong>Internet Accounts…</strong> to add the account and turn on Calendars.</li>
+<li>When you’re ready, click <strong>Connect Mac Calendars</strong> on the page and grant <strong>Full Access</strong> when macOS asks. If you previously declined, click <strong>Open Calendar Privacy Settings</strong>, adjust access, then return to Robin and click <strong>Refresh</strong>.</li>
+</ol>
+<figure class="shot connect"><button class="zoom" aria-label="Enlarge image"><img loading="lazy" src="Docs/Images/connect-en.png" alt="The Calendars tab before connecting, with Robin Only above the Connect Mac Calendars and Internet Accounts buttons"></button><figcaption>The Calendars tab before connecting, with Robin Only above the Connect Mac Calendars and Internet Accounts buttons</figcaption></figure>
+<h3>Choose where to save and what to see</h3>
+<p>Both columns still save locally when you first connect, and no calendars are selected for display. To return here, choose <strong>Calendars &amp; Save Locations…</strong> from the menu.</p>
+<figure class="shot calendars"><button class="zoom" aria-label="Enlarge image"><img loading="lazy" src="Docs/Images/calendars-en.png" alt="Sample accounts with Work saved to Projects on iCloud and Life to Weekend on Google. The Family calendar is read-only"></button><figcaption>Sample accounts with Work saved to Projects on iCloud and Life to Weekend on Google. The Family calendar is read-only</figcaption></figure>
+<ul>
+<li><strong>Where to Save New Items</strong> sets a destination for each column. Here, Work goes to Projects on iCloud and Life goes to Weekend on Google. You can use the same calendar for both columns or choose <strong>On This Mac</strong> for either. Read-only calendars, subscriptions, and the system Birthdays calendar can’t be destinations.</li>
+<li><strong>Calendars to Show</strong> controls what you see. For instance, you can check Family to see everyone’s plans even if you have read-only access. Turn on <strong>Show invitations from others</strong> if you like. Manual column choices take priority, then title rules, then the default on the right.</li>
+<li><strong>Save to</strong> lets you make an exception for one new item. By default, Robin follows the draft’s current column, using the settings from when you opened the draft. Check the destination beside the save button before you click.</li>
+</ul>
+<p>Unchecking a calendar stops importing its events and later changes. Items you created in Robin and your save destinations stay in place. Robin usually loads the past 30 days, today, the next 90 days, and dates you’re viewing. <strong>All Items</strong> searches only loaded data.</p>
+<p><strong>Renaming, rescheduling, or deleting a linked event updates its original calendar.</strong> Its account handles cross-device sync. Moving an item between columns or changing a default leaves it where you saved it. Local items stay local. Invitations, imported recurring events, and other protected events are read-only in Robin. Manage them in their original calendar.</p>
+<h3>Disconnect or resolve a failed save</h3>
+<ul>
+<li><strong>Disconnect</strong> stops calendar access. Robin keeps your display choices, destinations, calendar events, and local records. To add items offline, choose <strong>On This Mac</strong> for the column or a new draft. To revoke system permission, go to <strong>System Settings → Privacy &amp; Security → Calendars</strong>.</li>
+<li>If access changes or a calendar disappears, Robin won’t save elsewhere automatically. Keep the draft open, restore access, and refresh. You can choose another destination for a new item. To update an existing one, restore access to its original calendar.</li>
+<li>If Robin reports that the calendar was updated but the local copy wasn’t, refresh and check the original calendar before adding the item again.</li>
+</ul>
+</section><section id="en-8"><h2><span>08</span>Choose a background for Week</h2><p>Open <strong>Week &amp; Note Appearance…</strong>. That little house in the snow is <strong>Winter Cabin</strong>. Click any of the twelve illustrations or choose <strong>Solid blue-gray</strong>. Robin remembers your choice.</p>
+<figure class="shot appearance"><button class="zoom" aria-label="Enlarge image"><img loading="lazy" src="Docs/Images/appearance-en.png" alt="Appearance settings with a solid background, twelve illustrated choices, and the Notes Opacity slider"></button><figcaption>Appearance settings with a solid background, twelve illustrated choices, and the Notes Opacity slider</figcaption></figure>
+<p>Try setting <strong>Notes Opacity</strong> to 86% as shown here to let a little of your desktop show through. Click <strong>Reset</strong> to make the note opaque again. Week stays opaque.</p>
+</section><section id="en-9"><h2><span>09</span>Give Robin a Santa hat</h2><p>All scheduling features work with the default appearance. The Christmas skin, <code>Christmas.robinskin</code>, comes separately. You can import and use the skin offline. There’s no in-app store.</p>
+<h3>Import a skin</h3>
+<p>Click the robin in the menu bar or right-click the note and choose <strong>Skins…</strong>. You can also open the <strong>Skins</strong> tab in settings. Click <strong>Import Skin…</strong> and select <code>Christmas.robinskin</code>.</p>
+<figure class="shot plain"><button class="zoom" aria-label="Enlarge image"><img loading="lazy" src="Docs/Images/plain-en.png" alt="The Skins tab before import, showing the Import Skin button under Default Appearance"></button><figcaption>The Skins tab before import, showing the Import Skin button under Default Appearance</figcaption></figure>
+<p>The little red hat appears as soon as the import finishes. Robin remembers your choice after a restart. For a dusting of snow, set <strong>Snowfall</strong> to <strong>Light</strong>. You can also choose <strong>Heavy</strong> or <strong>Off</strong>.</p>
+<figure class="shot skins"><button class="zoom" aria-label="Enlarge image"><img loading="lazy" src="Docs/Images/skins-en.png" alt="The Christmas skin with a robin in a Santa hat, a string of lights, and nine stickers in the music settings"></button><figcaption>The Christmas skin with a robin in a Santa hat, a string of lights, and nine stickers in the music settings</figcaption></figure>
+<h3>Pick a tune for the orange cat</h3>
+<p>The skin contains no music. The stickers start out silent, so you get to pick what the little pianist plays.</p>
+<ol>
+<li>Under <strong>Ornament Music</strong>, select the orange cat, click <strong>Choose Audio File…</strong>, and pick an audio file downloaded to your Mac.</li>
+<li>Set <strong>Clicking ornaments</strong> to <strong>Music</strong>. Click the cat at the edge of the window to play up to the first 15 seconds. Click again to stop.</li>
+<li>Each of the nine stickers can have its own tune. Unassigned stickers stay silent. Keep the files where they are. <strong>Clear Music</strong> removes the assignment for that sticker and leaves your file intact.</li>
+</ol>
+<h3>Put a skin away or remove it</h3>
+<p>Turn off the top switch to restore the default appearance and keep your skin settings. Turn it back on to use the same skin, or choose another under <strong>Installed</strong>.</p>
+<p>To uninstall a skin, select it, click <strong>Remove Skin…</strong>, and confirm. Robin clears the installed copy and its settings. Your original skin file, audio files, and events stay intact. If Robin reports a duplicate skin ID, keep the installed skin if you’d like to preserve its settings. See the <a href="#en-pack">skin guide</a> for details.</p>
+<p><strong>Robin reports an existing file but the skin isn’t listed?</strong> Choose <strong>Open Data Folder</strong> in Robin’s menu, then quit Robin. Open <code>Skins</code>. Back up only the named file elsewhere, then move it out of <code>Skins</code>. For a link, move only the link itself. Reopen Robin and import the original download. If you’re unsure, keep the existing files and use the default appearance.</p>
+</section><section id="en-10"><h2><span>10</span>Keyboard shortcuts</h2><table>
+<thead>
+<tr>
+<th>Keys</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>⌘N</td>
+<td>Add an item in Week or All Items</td>
+</tr>
+<tr>
+<td>⌘← / ⌘→</td>
+<td>Move one day back or forward in Week</td>
+</tr>
+<tr>
+<td>⌘T</td>
+<td>Return to today in Week</td>
+</tr>
+<tr>
+<td>⌘R</td>
+<td>Refresh connected calendars in Week</td>
+</tr>
+<tr>
+<td>Esc</td>
+<td>Cancel a drag in progress</td>
+</tr>
+<tr>
+<td>Delete / Fn + Delete</td>
+<td>Delete the selected deadline or event in Week</td>
+</tr>
+<tr>
+<td>⌘Z</td>
+<td>Undo the latest pending deletion in Week or All Items</td>
+</tr>
+</tbody>
+</table>
+<p>These shortcuts work in the relevant Robin window. While editing text, Delete and <strong>⌘Z</strong> apply to the text.</p>
+</section><section id="en-11"><h2><span>11</span>Meet Miel</h2><p>Psst. See that little curl of red fur under the striped awning? Click the robin in your menu bar and choose <strong>About Robin…</strong> to meet Miel, the shop cat at <strong>Chez Emily</strong>.</p>
+<p>Miel has two things on the calendar today. Under Work, “Mind the shop.” Under Life, “Squeeze in a nap while minding the shop.” Robin has penciled in both.</p>
+<figure class="shot about"><button class="zoom" aria-label="Enlarge image"><img loading="lazy" src="Docs/Images/about-en.png" alt="Miel with a neatly curled tail. The version and license are at the bottom of About Robin"></button><figcaption>Miel with a neatly curled tail. The version and license are at the bottom of About Robin</figcaption></figure>
+<h3>Want to teach your little bird a new trick?</h3>
+<p>You’re welcome to download Robin’s source code and make it your own. Maybe you’d like to give Robin a new color palette. If you keep your changes to yourself or use them only within your organization, you generally don’t need to publish them.</p>
+<p><strong>Commercial use and sales are welcome. You can’t sell a modified Robin as closed-source software.</strong> If you distribute a modified version, even for free, keep it under GPLv3, retain the required notices and mark your changes with the date. If you give someone a compiled app, make the complete corresponding source for that version available to them under the license.</p>
+<p>Look for <strong>1.0.0 (1)</strong> at the bottom of the window. That’s the version followed by the build number, just above <strong>Copyright © 2026 Chez Emily</strong>. Click <strong>GPL-3.0-only</strong> for the full license and copyright notice. The source archive also includes <code>LICENSE</code>, <code>NOTICE.md</code> and <code>BRAND.md</code>. Keep the required attribution and copyright notices when sharing a copy. We recommend naming the maintainer of your version. Attribution doesn’t imply endorsement by Chez Emily.</p>
+</section><section id="en-12"><h2><span>12</span>Back up, update or uninstall</h2><h3>Make a backup first</h3>
+<ol>
+<li>From Robin’s menu, choose <strong>Open Data Folder</strong>. Leave the Finder window open and choose <strong>Quit Robin</strong>. Wait for the bird to disappear from the menu bar.</li>
+<li>Return to Finder and <a href="https://support.apple.com/en-us/102650">press ⌘↑ to go up one folder</a>. Select <code>RobinDesktop</code> and press <strong>⌘C</strong>.</li>
+<li>In a safe location outside the app and source folders, make an empty folder named for today’s date. Open it and press <strong>⌘V</strong>. Keep your backup private. It may contain meeting links.</li>
+</ol>
+<p>Your main file is <code>deadlines.json</code> in <code>~/Library/Application Support/RobinDesktop/</code>. Later saves keep the previous copy as <code>deadlines.backup.json</code>.</p>
+<p>Robin stores preferences such as column names, language and audio file locations separately in <code>local.chezemily.robin</code>. Copying the data folder leaves out these preferences, your calendar accounts and your audio files. Robin doesn’t add itself to your login items.</p>
+<h3>Switch versions</h3>
+<p><strong>Robin 1.0.0 keeps its data and preferences separate from early test builds and the personal edition.</strong> It won’t import those records automatically. To keep your old plans safe, open the data folder from the old app and make a separate backup.</p>
+<ol>
+<li>Back up and quit the version you’re using. Unpack the new ZIP in an empty folder and follow the build steps in Chapter 1. Give each version its own folder and keep your old app and backup.</li>
+<li>Open only one version at a time. Check <strong>About Robin…</strong>, your local plans and your calendar destinations. If records you expect to see are missing, quit and keep the originals and backup intact. Avoid adding duplicates or overwriting files.</li>
+</ol>
+<h3>Uninstall Robin</h3>
+<p>Back up and quit as described above. Find your copy of <code>Robin Desktop.app</code> in Finder and drag just that app to the Trash. See <a href="https://support.apple.com/en-us/102610">Apple’s instructions for removing an app</a>.</p>
+<p>Removing the app leaves your local records, preferences, and original calendar events in place. Keep the data folder if you might come back. To revoke calendar access, open <strong>System Settings → Privacy &amp; Security → Calendars</strong>.</p>
+</section><details id="en-notes"><summary>First release notes</summary><h2>知更 · Robin 1.0.0 (1)</h2>
+<p><strong>Chez Emily</strong> · For Macs with Apple silicon and macOS 14 or later.</p>
+<p>This version comes as a source archive with an optional skin available separately. There’s no prebuilt app. Your Mac builds and signs <code>Robin Desktop.app</code> locally. Apple hasn’t notarized it. You don’t need to write code or join the Apple Developer Program.</p>
+<h2>What’s included</h2>
+<ul>
+<li>With <strong>desktop notes</strong>, see three or seven days starting today in two columns. Week shows five to nine consecutive days, with column filters and drag controls for rescheduling or changing duration. Each deletion has its own ten-second undo period.</li>
+<li>Use <strong>Simplified Chinese or English</strong> and extract details from short phrases or a single meeting notice. View deadlines, timed and all-day events, birthdays, and anniversaries together.</li>
+<li>Both columns <strong>save locally</strong> by default. After connecting Mac calendars, choose a destination per column or override it for one new item. Select calendars for display independently. Changing columns or disconnecting leaves existing items in place.</li>
+<li>Choose <strong>About Robin…</strong> from the menu to see the Chez Emily cat logo, studio credit, version, and license. Look for the robin on the app icon and in your menu bar.</li>
+<li>Adjust the <strong>appearance</strong> by renaming and recoloring each column independently. Choose a solid background or one of twelve illustrations for Week. Import a separate skin offline, switch back to the default appearance, or remove a skin. Robin remembers your choice after restarting.</li>
+</ul>
+<h2>Start with the source archive</h2>
+<p>Check that you trust the source of the ZIP, then double-click to unpack it. In the <code>Robin</code> folder, double-click <code>Start Here.html</code> to read the illustrated guide offline. Double-click <code>Build Robin.command</code> in the same folder to build the app. If you need Apple’s Command Line Tools, the first chapter walks you through installing them.</p>
+<p>Finder selects <code>Build/Robin Desktop.app</code> when it’s ready. The name appears as <strong>Robin Desktop</strong> in English and <strong>知更</strong> in Simplified Chinese. Drag the app to Applications or a folder of your own and double-click to open it. If Finder asks to replace an existing app, cancel and choose an empty folder.</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Robin-1.0.0-Source.zip</code></td>
+<td>Standard source archive with a build helper and an offline illustrated guide</td>
+</tr>
+<tr>
+<td><code>Christmas.robinskin</code></td>
+<td>Optional Christmas skin, separate from the standard source archive</td>
+</tr>
+<tr>
+<td><code>Robin-Christmas-1.0.0-Source.zip</code></td>
+<td>Separate source archive for the Christmas skin. You can import the skin without this archive</td>
+</tr>
+</tbody>
+</table>
+<p>Choose <strong>Skins… → Import Skin…</strong> and select the file to activate it. Robin has no store integration. The skin contains no music. Each of the nine stickers can use its own local audio file and starts out silent.</p>
+<h2>Known limitations and test coverage</h2>
+<ul>
+<li>Calendar tests use simulated accounts. Screenshots use sample data. Access, reads, writes, cross-device sync, and permission retention after re-signing remain unverified with real accounts. Saving, dragging, or deleting events on a connected calendar makes real changes.</li>
+<li>Read-only calendars, subscriptions, and the system Birthdays calendar can’t serve as save destinations. Edit invitations and imported recurring events in their original calendars. Robin loads recent and upcoming events and the dates you’re viewing.</li>
+<li>Review extracted dates, durations, and locations before saving. Meeting links can contain passcodes. Check who can see a shared calendar before including a link.</li>
+<li>Birthdays and anniversaries repeat yearly on the Gregorian calendar. Lunar dates are for reference. The mainland China holiday and adjusted workday schedule covers 2025–2027. Robin estimates Qingming dates locally from the Sun’s position for 2025–2040. These estimates do not determine days off.</li>
+<li>Local data lives in <code>~/Library/Application Support/RobinDesktop/</code>. Preferences are stored separately in <code>local.chezemily.robin</code>. Robin 1.0.0 keeps both separate from early test builds and the personal edition. There’s no automatic migration. Back up first, as described in the last chapter of the user guide.</li>
+</ul>
+<h2>License and credits</h2>
+<p>Copyright © 2026 Chez Emily</p>
+<p>Robin is licensed under <strong>GPL-3.0-only</strong>, which permits commercial use. If you distribute a modified version, keep it under GPLv3, retain the required copyright, attribution and license notices, and describe and date your changes. If you distribute a compiled app, provide the complete corresponding source as required by the license. Attribution doesn’t imply endorsement by Chez Emily. See the license, copyright and change notice and brand guide.</p>
+</details>
+    <details id="en-pack"><summary>Skin packs and storage</summary><p>The default appearance includes notes, week view, column settings, backgrounds and calendar options. Skins are optional. Obtain a separate <code>.robinskin</code> file and choose <strong>Skins… → Import Skin…</strong> from the menu bar or the note’s shortcut menu. Robin validates and copies the file locally. Importing a skin runs no scripts and requests no network or calendar access.</p>
+<ul>
+<li>Choosing a skin under <strong>Installed</strong> activates it. Turn off the top switch for the default appearance. Each skin retains its own audio assignments, sound preference and snowfall level.</li>
+<li><strong>Remove Skin…</strong> clears the installed copy and its preferences after confirmation and returns to the default appearance. Downloads, local audio files and events stay intact. To replace an existing ID, remove the old version first.</li>
+<li>The 1.0.0 source build stores copies under <code>~/Library/Application Support/RobinDesktop/Skins/</code>. Robin skips invalid files at launch and falls back to its default appearance when the selected pack is unavailable.</li>
+<li>To build the optional Christmas pack, extract <code>Robin-Christmas-1.0.0-Source.zip</code> and run <code>./Skins/Christmas/build.sh &quot;$PWD/Build/Christmas.robinskin&quot;</code> in the extracted <code>Robin-Christmas</code> folder. The standard app builds independently. Include license and attribution information for each skin you distribute.</li>
+</ul>
+</details>
+    <footer>© 2026 Chez Emily　·　Robin 1.0.0　·　GPL-3.0-only　 <a href="#top">Back to top ↑</a></footer></main></div></div><dialog><button aria-label="关闭 / Close">×</button><img alt=""></dialog>
+<script>
+const qs=s=>document.querySelector(s), all=s=>Array.from(document.querySelectorAll(s));
+const popup=qs("dialog"), picture=qs("dialog img"), narrow=matchMedia("(max-width:850px)");
+let current, active;
+function mark(){
+ const visible=[...current.querySelectorAll("section")].filter(s=>s.getBoundingClientRect().top<150);
+ active=visible[visible.length-1];
+ current.querySelectorAll("nav a").forEach(a=>a.classList.toggle("current",!!active && a.hash==="#"+active.id))
+}
+function activate(lang){
+ all(".edition").forEach(page=>page.hidden=page.dataset.lang!==lang);
+ current=qs(".edition:not([hidden])"); document.documentElement.lang=current.lang;
+ current.querySelector("aside details").open=!narrow.matches;mark()
+}
+function go(id){
+ let el=document.getElementById(id);if(!el)return;
+ if(el.matches("details"))el.open=true;
+ el.scrollIntoView({block:"start"});mark()
+}
+const initial=/^#(zh|en)-/.exec(location.hash);
+activate(initial?initial[1]:(navigator.language.toLowerCase().startsWith("zh")?"zh":"en"));
+all(".lang").forEach(b=>b.onclick=()=>{const key=active?.id.slice(3);activate(b.dataset.to);const id=key?b.dataset.to+"-"+key:"top";location.hash=id;go(id)});
+all("a").forEach(a=>a.onclick=e=>{if(!a.getAttribute("href").startsWith("#"))return; e.preventDefault();
+ if(narrow.matches)current.querySelector("aside details").open=false;
+ location.hash=a.hash;go(a.hash.slice(1))});
+all(".zoom").forEach(b=>b.onclick=()=>{let pic=b.querySelector("img"); picture.src=pic.src;picture.alt=pic.alt;picture.className="";popup.showModal();popup.scrollTo(0,0)});
+picture.onclick=()=>picture.classList.toggle("large");
+qs("dialog button").onclick=()=>popup.close();
+popup.onclick=e=>{if(e.target===popup)popup.close()};
+addEventListener("scroll",mark,{passive:true});
+addEventListener("hashchange",()=>{let id=location.hash.slice(1); if(/^(zh|en)-/.test(id)&&!id.startsWith(current.dataset.lang+"-")) activate(id.slice(0,2));go(id)});
+narrow.onchange=()=>{current.querySelector("aside details").open=!narrow.matches};
+if(location.hash)go(location.hash.slice(1));
+</script></body></html>
