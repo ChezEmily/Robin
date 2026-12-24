@@ -477,14 +477,14 @@ struct WeekInspector: View {
         }
         if access.localOnly {
             if columnRoutes.values.allSatisfy({ $0 == .local }) {
-                return L("日历未连接。这条事项放在哪一栏都只存本机。",
-                         "Calendars are disconnected. This item stays on this Mac in either column.")
+                return L("两栏都只存到这台 Mac，无需连接日历。",
+                         "In either column, this item stays on this Mac.")
             }
-            return L("日历未连接，分栏仍保留原来的保存位置。换栏后请核对保存位置。",
-                     "Calendars are disconnected. Each column keeps its save location. Check it after switching columns.")
+            return L("日历已断开。换栏后，请核对原来的保存位置。",
+                     "Calendars are disconnected. Check the save location after switching columns.")
         }
-        return L("保存位置跟随分栏。自动识别或手动换栏后，请核对保存按钮旁的位置。",
-                 "The save location follows the column. After an automatic or manual change, check the location beside Save.")
+        return L("保存位置跟着分栏走。自动或手动换栏后，请核对「保存」旁的位置。",
+                 "Each column has a save location. If the column changes, check the location beside Save.")
     }
 
     private var category: some View {

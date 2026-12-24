@@ -1,3 +1,3 @@
 "CFBundleName" = "Robin Desktop";
 "CFBundleDisplayName" = "Robin Desktop";
-"NSCalendarsFullAccessUsageDescription" = "Connect calendars to show events from calendars you select and to save, edit, or delete events at your request. Items saved only on this Mac do not require access.";
+"NSCalendarsFullAccessUsageDescription" = "Robin shows events from the calendars you choose and adds, edits or deletes events at your request. Saving only on this Mac needs no access.";

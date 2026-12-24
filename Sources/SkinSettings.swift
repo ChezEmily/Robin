@@ -154,7 +154,7 @@ struct SkinPane: View {
                         Button(L("取消", "Cancel"), role: .cancel) {}
                         Button(L("移除", "Remove"), role: .destructive) { perform { try settings.removeSelected() } }
                     } message: {
-                        Text(L("将恢复普通外观并清除此皮肤的设置。原皮肤包和音乐文件会保留。", "The default appearance will return and this skin’s preferences will be cleared. Your original skin and audio files will stay in place."))
+                        Text(L("将恢复普通外观并清除此皮肤的设置。原下载文件和音乐都会保留。", "Robin will clear this skin’s settings and restore the default look. Your download and audio files are safe."))
                     }
                     Divider()
                     VStack(spacing: 15) {
@@ -176,7 +176,7 @@ struct SkinPane: View {
                             }.labelsHidden().pickerStyle(.segmented).frame(width: 205)
                         }
                         Text(reducedMotion ? L("系统已开启「减弱动态效果」，将简化飘雪和点击动画。", "Reduce Motion is on. Snowfall and other animations are simplified.") :
-                             L("无声时也有小动画。有声时，点另一枚装饰可以换曲，再点同一枚即可停止。", "Animations also play in silent mode. With music on, click another ornament to change songs, or click the same one to stop."))
+                             L("无声时也有动画。选「有声」后，点配好音乐的贴纸播放，再点一次停止。", "Stickers animate even when silent. With Music on, click a sticker with a track to play it. Click again to stop."))
                             .font(.callout).foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
                     }
@@ -199,7 +199,7 @@ struct SkinPane: View {
                             }
                         }
                         trackControls
-                        Text(L("每次播放开头最多 15 秒。请保留原文件。恢复静音只清除这枚贴纸的选择，不会删除文件。", "Robin plays up to the first 15 seconds. Keep the file in its original location. Clearing a sticker’s music leaves the file intact."))
+                        Text(L("每次最多播放开头 15 秒。请把文件留在原处。恢复静音不会删除文件。", "Robin plays up to the first 15 seconds. Keep the file in place. Muting a sticker won’t delete it."))
                             .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                     if let message = music.errorMessage {
@@ -209,7 +209,7 @@ struct SkinPane: View {
                     VStack(spacing: 14) {
                         Image(systemName: "paintpalette").font(.system(size: 38)).foregroundStyle(accent)
                         Text(L("普通外观", "Default Appearance")).font(.title2.weight(.semibold))
-                        Text(L("所有日程功能都可以直接使用。想装饰窗口时，导入单独下载的 .robinskin 文件即可。", "All scheduling features are ready. For a new look, import a separate .robinskin file."))
+                        Text(L("不用皮肤也能使用全部日程功能。想换个样子？导入下载好的 .robinskin 文件吧。", "Skins are optional. To try one, import the .robinskin file you downloaded."))
                             .multilineTextAlignment(.center).frame(maxWidth: 330).foregroundStyle(.secondary)
                         importButton.buttonStyle(.borderedProminent).controlSize(.large)
                     }.frame(maxWidth: .infinity).padding(.top, 80)

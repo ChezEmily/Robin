@@ -23,6 +23,6 @@
   <key>NSSupportsAutomaticTermination</key><false/>
   <key>NSQuitAlwaysKeepsWindows</key><false/>
   <key>NSCalendarsFullAccessUsageDescription</key>
-  <string>Connect calendars to show events from calendars you select and to save, edit, or delete events at your request. Items saved only on this Mac do not require access.</string>
+  <string>Robin shows events from the calendars you choose and adds, edits or deletes events at your request. Saving only on this Mac needs no access.</string>
 </dict>
 </plist>

@@ -2,27 +2,49 @@
 
 ## 使用与移除
 
-普通版自带完整的便签、周历、分栏、背景和日历设置。无需下载皮肤。要试用皮肤，请单独取得一个 `.robinskin` 文件，在菜单栏或便签右键菜单中选择 **皮肤… → 导入皮肤…**。导入只复制通过校验的文件，不联网、运行脚本或申请日历权限。
+皮肤只改变外观。普通版的便签、周历和日历功能都能直接用。
 
-- 在 **已安装** 中选择皮肤会立即启用。关闭顶部开关可恢复普通外观，再次开启会沿用原设置。音频选择、声音开关和雪量按皮肤分别保存。
-- 选择 **移除皮肤…** 并确认后，会恢复普通外观，删除该皮肤的安装副本与偏好。下载的原包、本机音乐和日程均保留。相同 ID 的皮肤不能直接覆盖，替换前需先移除旧版。
-- 1.0.0 源码版把副本保存在 `~/Library/Application Support/RobinDesktop/Skins/`。启动时会忽略损坏的文件。如果上次选用的皮肤不可用，会使用普通外观。
-- 圣诞包可单独使用 `Robin-Christmas-1.0.0-Source.zip` 构建，在解压后的 `Robin-Christmas` 文件夹中运行 `./Skins/Christmas/build.sh "$PWD/Build/Christmas.robinskin"`。普通版源码独立构建，无需此目录。皮肤的分发授权和署名需随各自的作品提供。
+1. 下载一个 `.robinskin` 文件。想过圣诞节，选 `Christmas.robinskin` 就好。
+2. 右击便签，选 **皮肤… → 导入皮肤…**，打开刚下载的文件。
+3. 导入后立即生效。在 **已安装** 里可以换一款。
+
+**想暂时关掉？** 关掉顶部开关就好。下次打开，每款皮肤还记得自己的雪量、声音开关和音乐选择。
+
+**想移除或换版本？** 选中旧版，点 **移除皮肤…** 并确认，再导入新版。这样会清除旧版设置，保留下载文件、音乐和日程。
+
+知更在本机检查并复制皮肤包。导入时不联网、不执行脚本，也不需要日历权限。
+
+安装副本在 `~/Library/Application Support/RobinDesktop/Skins/`。若选中的皮肤损坏，启动时会恢复普通外观。
 
 ## Install and remove
 
-The default appearance includes notes, week view, column settings, backgrounds and calendar options. Skins are optional. Obtain a separate `.robinskin` file and choose **Skins… → Import Skin…** from the menu bar or the note’s shortcut menu. Robin validates and copies the file locally. Importing a skin runs no scripts and requests no network or calendar access.
+Skins are optional. Robin’s notes, week view and calendars all work without them.
 
-- Choosing a skin under **Installed** activates it. Turn off the top switch for the default appearance. Each skin retains its own audio assignments, sound preference and snowfall level.
-- **Remove Skin…** clears the installed copy and its preferences after confirmation and returns to the default appearance. Downloads, local audio files and events stay intact. To replace an existing ID, remove the old version first.
-- The 1.0.0 source build stores copies under `~/Library/Application Support/RobinDesktop/Skins/`. Robin skips invalid files at launch and falls back to its default appearance when the selected pack is unavailable.
-- To build the optional Christmas pack, extract `Robin-Christmas-1.0.0-Source.zip` and run `./Skins/Christmas/build.sh "$PWD/Build/Christmas.robinskin"` in the extracted `Robin-Christmas` folder. The standard app builds independently. Include license and attribution information for each skin you distribute.
+1. Download a `.robinskin` file. For the Christmas skin, just get `Christmas.robinskin`.
+2. Right-click your note and choose **Skins… → Import Skin…**. Open the file you downloaded.
+3. The skin appears right away. Switch skins under **Installed**.
+
+**Taking a break?** Turn off the switch at the top. Robin remembers each skin’s snowfall, sound and music choices.
+
+**Removing or updating a skin?** Select it, click **Remove Skin…** and confirm. Then import the new version. Removal clears that skin’s settings but keeps your download, music and plans.
+
+Robin checks and copies the file locally. Importing runs no scripts and requires no network or calendar access.
+
+Copies live in `~/Library/Application Support/RobinDesktop/Skins/`. Robin uses the default look if the selected skin can’t load at startup.
 
 ## 自制皮肤 · Authoring a v1 pack
 
-第一版把皮肤限定为窗口边缘的九个贴纸位、对应的双语名称和动态效果选项。槽位名只标识位置，可以放任意主题的图案。便签和设置窗使用其中六个，周历使用全部九个。自制皮肤建议先用单图模式，无需重新编译 Robin。主题不能执行代码，也不能改变日历、数据或操作逻辑。
+只想使用皮肤？读到这里就够了。下面是给制作者的文件格式。
 
-Version 1 supports nine positions around the window, bilingual labels and animation options. Slot IDs refer to positions. Any theme can supply new art. Notes and settings use six slots, while Week uses all nine. Start with the single-image layout to make a new skin without recompiling Robin. Packs cannot execute code, change calendars or redefine app behavior.
+- 便签和设置窗口显示 6 枚贴纸，周历显示 9 枚。位置名称固定，图案和双语标签可以自己设计。
+- 建议从单图模式开始，不用重新编译知更。皮肤不能执行代码，也不能改变日历、数据或操作逻辑。
+- 要改圣诞图稿，另下 `Robin-Christmas-1.0.0-Source.zip`，解压后看 `Skins/Christmas/README.md`。分发时请附上许可和署名。
+
+The rest of this file is for skin creators.
+
+- Notes and settings use six sticker positions. Week uses all nine. The IDs are fixed, but you can choose any artwork and bilingual labels.
+- Start with single images. No need to rebuild Robin. Packs can’t run code or change calendars, data or app behavior.
+- To edit the Christmas artwork, extract `Robin-Christmas-1.0.0-Source.zip` and read `Skins/Christmas/README.md`. Include licensing and credits with your work.
 
 | 字段 / Field | 规则 / Rule |
 | --- | --- |
@@ -36,9 +58,15 @@ Version 1 supports nine positions around the window, bilingual labels and animat
 | `layered` | Boolean. `false` for nine single images with a shared bounce. `true` for the 15-layer layout, lights and preset animations. |
 | `snowfall` | Boolean. Allows the user to enable snow independently of the image layout. |
 
-名称与标签各限 1 至 64 个 Unicode 标量，不含首尾空白、控制符、换行或 `://`。为便于阅读，请尽量使用短名称。每张图不超过 1 MiB，宽高均为 16 至 512 像素。使用单帧、非交错、每通道 8 位的 RGBA PNG。只允许 IHDR、IDAT、IEND 及可选的 sRGB、gAMA、cHRM 块。
+名称与标签各限 1 至 64 个 Unicode 标量，不含首尾空白、控制符、换行或 `://`。为便于阅读，请尽量使用短名称。
 
-Names and labels must contain 1–64 Unicode scalars, with no surrounding whitespace, controls, line breaks or `://`. Short names fit best. Each image must be ≤ 1 MiB, with each edge between 16 and 512 pixels. Use single-frame, non-interlaced, 8-bit RGBA PNGs. Only IHDR, IDAT, IEND and optional sRGB, gAMA and cHRM chunks are accepted.
+每张图不超过 1 MiB，宽高均为 16 至 512 像素。使用单帧、非交错、每通道 8 位的 RGBA PNG。只允许 IHDR、IDAT、IEND 及可选的 sRGB、gAMA、cHRM 块。
+
+Names and labels must contain 1–64 Unicode scalars, with no surrounding whitespace, controls, line breaks or `://`. Short names fit best.
+
+Each image must be ≤ 1 MiB, with each edge between 16 and 512 pixels. Use single-frame, non-interlaced, 8-bit RGBA PNGs.
+
+Only IHDR, IDAT, IEND and optional sRGB, gAMA and cHRM chunks are accepted.
 
 ### 单图示例 · Single-image example
 

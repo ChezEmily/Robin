@@ -14,7 +14,7 @@ say() {
 
 finish() {
     if [[ -z "$mode" && -t 0 && -t 1 ]]; then
-        say '按回车键结束。' 'Press Return to finish.'
+        say '在这个终端窗口按回车键结束助手。' 'Press Return in this Terminal window to finish.'
         IFS= read -r _ || :
     fi
     exit "$1"
@@ -26,13 +26,13 @@ stop() {
 }
 
 bad_source() {
-    stop '源码不完整、脚本版本不匹配或文件缺少权限。请核对下载来源，用访达重新解压整个源码包，再双击其中的 Build Robin.command。' \
-         'Files are missing, mismatched or inaccessible. Verify the download source, extract the entire ZIP again in Finder and double-click Build Robin.command inside it.'
+    stop '文件缺失、版本不符或无法读取。请核对来源，在访达里重新解压整个 ZIP，再双击里面的 Build Robin.command。' \
+         'Files are missing, mismatched or unreadable. Check the source, unzip the whole download again in Finder and double-click Build Robin.command.'
 }
 
 bad_manifest() {
-    stop '找不到完整有效的源码清单。请核对来源，用访达把整个 ZIP 解压到新文件夹，再双击其中的 Build Robin.command。' \
-         'The source file list is missing or invalid. Verify the source, extract the entire ZIP into a new folder in Finder and double-click Build Robin.command there.'
+    stop '文件清单缺失或损坏。请核对来源，把整个 ZIP 解压到新文件夹，再双击里面的 Build Robin.command。' \
+         'The file list is missing or damaged. Check the source, unzip the whole download in a new folder and double-click Build Robin.command.'
 }
 
 check_required_sources() {
@@ -45,25 +45,29 @@ check_required_sources() {
         [[ "$file" == Sources/* ]] || continue
         [[ "$file" =~ ^Sources/[A-Za-z0-9_]+[.]swift$ ]] || bad_manifest
         [[ ! -L "$file" && -f "$file" && -r "$file" && -s "$file" ]] ||
-            stop "无法使用 ${file}。文件可能缺失、为空或无法读取。请用访达把整个 ZIP 解压到新文件夹，再双击其中的 Build Robin.command。" \
-                 "Robin can’t use ${file}. It may be missing, empty or unreadable. Extract the entire ZIP into a new folder in Finder and double-click Build Robin.command there."
+            stop "无法读取 ${file}。请把整个 ZIP 解压到新文件夹，再双击里面的 Build Robin.command。" \
+                 "Robin can’t read ${file}. Unzip the entire download in a new folder and double-click Build Robin.command there."
         if [[ "$file" == Sources/Main.swift ]]; then main_listed=1; fi
     done < "$list" || bad_manifest
     [[ "$main_listed" == 1 ]] || bad_manifest
 }
 
 missing_tools() {
-    say '未找到 Apple 命令行工具。请在「终端」中手动运行下方命令。' \
-        'Apple Command Line Tools were not found. Run this command in Terminal yourself.'
+    say '缺少 Apple 命令行工具。请先复制下面这行命令。' \
+        'Apple Command Line Tools are missing. Copy the line below.'
     printf '\n    xcode-select --install\n\n'
-    say '按 Apple 的提示完成安装，再双击 Build Robin.command。' \
-        'Follow Apple’s installer, then double-click Build Robin.command again.'
+    say '在「终端」按 ⌘N 新建窗口，粘贴命令并按回车。
+按 Apple 的提示安装完成后，再双击 Build Robin.command。' \
+        'In Terminal, press ⌘N for a new window. Paste the command and press Return.
+Follow Apple’s installer, then double-click Build Robin.command again.'
     finish 1
 }
 
 update_tools() {
-    stop '需要 Apple Swift 和 macOS 14 或更高版本的 SDK。请在「软件更新」中更新命令行工具。若使用 Xcode，请打开它完成设置，再双击 Build Robin.command。' \
-         'Apple Swift and the macOS 14 SDK or later are required. Update Command Line Tools in Software Update. If using Xcode, open it to finish setup. Then double-click Build Robin.command again.'
+    stop '请在「系统设置 → 通用 → 软件更新」中更新命令行工具。
+若使用 Xcode，请打开它完成设置。再双击 Build Robin.command。' \
+         'Update Command Line Tools in System Settings → General → Software Update.
+If you use Xcode, open it to finish setup. Then double-click Build Robin.command again.'
 }
 
 is_robin_info() {
@@ -86,8 +90,8 @@ if (( $# > 1 )) || [[ $# == 1 && "$mode" != --check && "$mode" != --no-reveal ]]
     exit 2
 fi
 
-say '知更 · Robin    本机编译，无需加入 Apple 开发者计划。' \
-    'Robin    Local build. No Apple Developer Program membership needed.'
+say '知更 · Robin    在这台 Mac 上生成应用，无需开发者会员。' \
+    'Robin    Build the app on this Mac. No developer membership needed.'
 say '[1/3] 检查 Mac 和 Apple 编译工具…' '[1/3] Checking your Mac and Apple tools…'
 system="$(sw_vers -productVersion 2>/dev/null)" || system=''
 if [[ ! "$system" =~ ^[0-9]+\. ]] || (( ${system%%.*} < 14 )) ||
@@ -107,7 +111,7 @@ version="$(xcrun --no-cache --sdk macosx --show-sdk-version 2>/dev/null)" || upd
 [[ "$swift" == *'Apple Swift version '* && -d "$sdk/System/Library/Frameworks/AppKit.framework" &&
    "$version" =~ ^[0-9]+\. ]] && (( ${version%%.*} >= 14 )) || update_tools
 
-say '[2/3] 检查源码和输出目录…' '[2/3] Checking source files and the output folder…'
+say '[2/3] 检查下载的文件和保存位置…' '[2/3] Checking source files and the output folder…'
 [[ ! -L "$0" ]] && cd -P -- "$(dirname -- "$0")" 2>/dev/null || bad_source
 for dir in Sources Resources Resources/{zh-Hans,en}.lproj Tools Tools/ReleaseArt; do
     [[ ! -L "$dir" && -d "$dir" && -r "$dir" && -x "$dir" ]] || bad_source
@@ -140,20 +144,24 @@ if [[ "$mode" == --check ]]; then
     exit 0
 fi
 
-say '[3/3] 正在绘制图标、编译并验证本地签名。可能需要几分钟，请保持窗口打开。' \
-    '[3/3] Drawing artwork, compiling and verifying the local signature. Keep this window open. This may take a few minutes.'
+say '[3/3] 正在生成知更，可能需要几分钟。看到「编译完成」前请不要关掉窗口。' \
+    '[3/3] Building Robin. Keep this window open until you see “Build complete”. This may take a few minutes.'
 if ! summary="$(./build.sh 2>&1 | tail -n 8 | cut -c 1-200)"; then
     say '编译失败。以下为最后几行提示。' 'The build failed. Here are the last few messages.'
     printf '%s\n' "$summary"
-    stop '请检查可用磁盘空间和命令行工具更新后重试。开发者可在源码目录运行 ./build.sh 查看完整信息。' \
-         'Check free disk space and Command Line Tools updates, then try again. Developers can run ./build.sh in the source folder for full details.'
+    stop '请检查剩余空间，更新命令行工具后重试。分享错误提示前请遮住个人信息。' \
+         'Check disk space and update Command Line Tools before trying again. Hide personal details before sharing errors.'
 fi
-is_robin "$app" || stop '无法确认编译产物，请核对源码包后再试。' \
+is_robin "$app" || stop '无法验证生成的应用。请核对下载的 ZIP 后再试。' \
                        'Could not verify the built app. Check the source ZIP and try again.'
 say '编译完成。应用尚未安装或启动。' 'Build complete. The app was neither installed nor launched.'
 printf '    %s\n' "$app"
-if [[ "$mode" != --no-reveal ]] && ! open -R "$app" >/dev/null 2>&1; then
-    say '请手动打开源码目录中的 Build 文件夹，找到 Robin Desktop.app。' \
-        'Open the Build folder in the source directory to find Robin Desktop.app.'
+if [[ "$mode" != --no-reveal ]]; then
+    if ! open -R "$app" >/dev/null 2>&1; then
+        say '请打开 Robin 文件夹里的 Build，找到「知更」（Robin Desktop.app）。' \
+            'In the Robin folder, open Build and find Robin Desktop.app.'
+    fi
+    say '请把「知更」拖到「应用程序」再双击打开。若提示替换，请取消并改用空文件夹。' \
+        'Drag Robin Desktop to Applications and open it there. If asked to replace an app, cancel and use an empty folder.'
 fi
 finish 0

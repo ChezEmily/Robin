@@ -13,7 +13,7 @@ enum SkinPackError: Error, LocalizedError {
         case .invalid: return "皮肤包格式或大小有误，请选择完整的 .robinskin 文件。"
         case .unsupported: return "此皮肤包格式版本不受支持。"
         case .image: return "皮肤的贴纸缺失、损坏或尺寸有误。"
-        case .duplicate: return "相同标识的皮肤已存在。若要替换，请先移除已安装的版本。"
+        case .duplicate: return "这款皮肤已安装。想换版本，请先移除旧版。"
         case .occupied(let file): return "同名文件无法载入。请选择「打开数据文件夹」，进入 Skins，先备份「\(file)」，再将它移出 Skins 后重试。若是链接，只移动链接本身。"
         case .storage: return "无法访问皮肤文件，请检查文件权限和可用空间。"
         }
@@ -23,7 +23,7 @@ enum SkinPackError: Error, LocalizedError {
         case .invalid: return "Invalid skin format or size. Choose a complete .robinskin file."
         case .unsupported: return "This skin format version is unsupported."
         case .image: return "A sticker is missing, damaged or the wrong size."
-        case .duplicate: return "A skin with this ID already exists. Remove the installed version before replacing it."
+        case .duplicate: return "This skin is already installed. Remove it before switching versions."
         case .occupied(let file): return "An existing file can’t be loaded. Choose Open Data Folder, open Skins, back up “\(file)”, then move it out of Skins and try again. For a link, move only the link itself."
         case .storage: return "Couldn’t access the skin file. Check permissions and available space."
         }

@@ -27,11 +27,11 @@ struct StudioAbout: View {
             Text(L("米耶在打盹，小鸟在帮你记事。", "Miel naps while Robin keeps your notes."))
                 .font(.system(size: 14)).padding(.top, 12)
             VStack(alignment: .leading, spacing: 6) {
-                Text(L("欢迎下载、修改知更的源码，也可以商用。",
-                       "You can download and modify Robin’s source code, including for commercial use."))
+                Text(L("欢迎下载和修改知更的源码，也可以商用。",
+                       "You can download and change Robin’s code, even for commercial use."))
                     .fontWeight(.semibold)
-                Text(L("分享或出售修改版时，须沿用 GPL 第 3 版，并让接收者按许可取得对应源码。不能闭源出售修改版。",
-                       "If you share or sell a modified version, keep it under GPLv3 and make its corresponding source available to recipients. You can’t sell it as closed-source software."))
+                Text(L("分享或出售修改版时，须沿用 GPL 第 3 版，按许可向接收者提供对应源码。不能闭源出售。",
+                       "If you share or sell a modified version, keep it under GPLv3 and provide the matching source code as required. Closed-source sales aren’t allowed."))
             }
             .font(.system(size: 13)).lineSpacing(3)
             .fixedSize(horizontal: false, vertical: true)

@@ -1,8 +1,10 @@
 # 知更 · Robin 1.0.0 (1) 发行手册 / Release checklist
 
-**1.0.0（构建 1）采用源码分发。** 本版只提供应用源码，另有可选的圣诞皮肤和独立皮肤源码。应用由用户的 Mac 本地编译和临时签名，无需付费开发者会员。本阶段不提供预编译应用，不向 Apple 提交公证。
+**这份清单给准备发行的人用。** 第一次安装，请先看[中文图文指南](Docs/Guide.zh-Hans.md)。
 
-Version 1.0.0 (build 1) ships as source only, with an optional skin and separate skin source. There is no prebuilt or notarized app in this release. See the [English guide](Docs/Guide.en.md).
+**First time here?** See the [English guide](Docs/Guide.en.md) to install Robin. This checklist is for maintainers.
+
+1.0.0（构建 1）只发布源码。用户的 Mac 在本机编译并临时签名，无需付费开发者会员。本阶段不提供预编译应用，不提交 Apple 公证。
 
 | 核对项 | 1.0.0 (1) |
 | --- | --- |
@@ -35,11 +37,23 @@ Version 1.0.0 (build 1) ships as source only, with an optional skin and separate
 
 ## 打包和验证
 
-1. 检查 [文件清单](Tools/PublicFiles.txt)。在项目根目录运行 `python3 Tools/package.py --check`。可用环境变量 `ROBIN_PRIVATE_MARKERS` 逐行补充本机专用的筛查词，不要将私有值写入仓库。自动检查不替代人工核查。审查每个文件和历史记录，尤其是测试样本、邮件、会议链接、截图、定位数据及签名配置。
-2. 运行 `./Tools/check-release.sh`。脚本将源码包解压到新的临时目录，从该目录重新导出并比对，再在路径含空格的目录通过双击助手进行预检和独立构建，核对应用资源和本地签名，启动两次并运行模拟回归。会短暂显示测试窗口。不会向系统请求日历授权。
-3. 从 `Build/Release/` 选取 `Robin-1.0.0-Source.zip` 和 `Robin-1.0.0-Source.zip.sha256`。核对解压后的 `Start Here.html` 能离线阅读，`Build Robin.command` 有执行权限，构建出的应用包含 26 个预期文件，其中包括三份许可、版权和品牌文件。普通版无需另下皮肤。不要混入本地验证用的应用或其 ZIP。
-4. 只有准备可选圣诞包时才需要单独的皮肤源码。完整工作目录中执行下方命令。普通版源码解压目录不包括 `Skins/`。从皮肤源码包解压出的 `Robin-Christmas/` 目录可独立执行第一条命令。各自的校验文件位于 `Build/Release/`。
-5. 公开前核对版本号、署名、品牌、隐私和下载说明。同步提供皮肤与该版本的完整对应源码及校验值。用实际交付目录中的每个校验文件核对相应产物，避免把其他构建的文件一起打包。真实账户操作需单独授权。
+### 普通版
+
+1. 对照[文件清单](Tools/PublicFiles.txt)，在项目根目录运行 `python3 Tools/package.py --check`。
+2. 复核文件和历史中的测试样本、邮件、会议链接、截图、定位数据及签名配置。可在本机用 `ROBIN_PRIVATE_MARKERS` 逐行补充检查词，切勿提交私有值。
+3. 运行 `./Tools/check-release.sh`。请保持屏幕解锁，暂时让出键盘和鼠标。测试只用模拟数据，无需日历授权。
+4. 确认 `Start Here.html` 可离线阅读，`Build Robin.command` 可执行。应用应含 26 个文件，包括许可、版权和品牌文件。
+5. 从 `Build/Release/` 选取 `Robin-1.0.0-Source.zip` 和对应的 `.sha256` 文件。排除本机测试应用及其 ZIP。
+
+检查脚本会解压到新目录、重新导出并比对，再从含空格的路径构建。接着检查资源和签名，启动两次，运行模拟测试。
+
+### 可选的圣诞皮肤
+
+普通版不含 `Skins/`。下面的命令供同时持有两套源码的维护者使用。
+
+只想单独生成皮肤？进入解压后的 `Robin-Christmas/`，运行第一条命令即可。
+
+分发皮肤时，同时提供该版本的完整对应源码和校验文件。公开前逐一核对校验值、版本号、署名、品牌、隐私和下载说明。真实账户操作需单独授权。
 
 ```bash
 ./Skins/Christmas/build.sh "$PWD/Build/Release/Christmas.robinskin"
@@ -50,11 +64,20 @@ python3 Tools/package.py --skin-source
 
 ## 模拟演示
 
-独立回归使用自动生成的九枚花朵贴纸。保留窗口截图时，在普通版源码目录运行 `ROBIN_KEEP_TEST_OUTPUT=1 ROBIN_SHOWCASE=1 ./verify.sh -j 4`。需要圣诞示例时，另设 `ROBIN_TEST_SKIN_FILE` 为已构建的圣诞包绝对路径。检查首行打印的临时目录中 `showcase-zh` 和 `showcase-en` 下的图片。每种语言收录三天便签、七天便签、快速录入、周历、全部事项、分栏、连接前、保存位置、外观、普通外观、可选皮肤与关于窗口共 12 张图。逐张检查文字和裁切后更新。修改指南和发布说明时，同时更新源码根目录的离线 HTML，核对插图、移动端布局、语言切换和链接。请勿将整个临时目录纳入源码包。
+1. 在普通版源码目录运行 `ROBIN_KEEP_TEST_OUTPUT=1 ROBIN_SHOWCASE=1 ./verify.sh -j 4`。
+2. 默认使用九枚模拟花朵贴纸。如需圣诞示例，请在运行前将 `ROBIN_TEST_SKIN_FILE` 设为圣诞包的绝对路径。
+3. 打开首行显示的临时目录。核对 `showcase-zh` 和 `showcase-en` 中的截图。只复制已检查的图片，保留裁切完整的原图。
+4. 修改指南和发布说明后，同步更新根目录的离线 HTML，检查配图、窄屏布局、语言切换和链接。
+
+每种语言各 12 张图，覆盖三天和七天便签、快速录入、周历、全部事项、分栏、连接前、保存位置、外观、普通外观、可选皮肤和关于窗口。
 
 ## 将来分发预编译应用时再启用 · Future direct distribution
 
-**源码版跳过本节。** 将来若提供面向 Apple 芯片的应用 ZIP，可用 [distribute.py](Tools/distribute.py) 在独立目录构建。演练、预检、签名、提交和验票分别运行。脚本不会创建仓库或发布下载。按 GPL 第 6(d) 节提供在线下载时，请在同一下载位置以同等方式提供该二进制的完整对应源码，不另收费。随附构建脚本、图稿生成程序、修改所用的源文件及变更说明。核对对应版本，避免仅链接到持续变动的开发分支。
+**源码版到这里就完成了。** 以下操作只适用于将来直接提供 Apple 芯片应用 ZIP 的情况。
+
+[distribute.py](Tools/distribute.py) 会在独立目录分步演练、预检、签名、提交和验票，不创建仓库或发布下载。
+
+按 GPL 第 6(d) 节在线分发时，请在同一下载位置以同等方式免费提供该二进制的完整对应源码。包括构建脚本、图稿生成程序、所用源文件及变更说明。
 
 ### 1. 先做本机演练
 
@@ -64,7 +87,11 @@ python3 -B Tools/distribute.py rehearse
 python3 -B Tools/distribute.py preflight
 ```
 
-第一条用模拟响应核对发布流程。第二条从审查清单复制源码、打包、编译、设置双语显示名及演练标识，进行本地签名、归档、解压和隔离启动两次。测试仅使用模拟数据。演练标识 `org.example.robin.rehearsal`、版本 `0.0.0`、临时签名都不能用于发布。最后一条检查命令行工具和系统钥匙串中有效的 Developer ID Application 身份数量。返回非零时按提示处理。它不验证 Apple 账户或公证凭据。
+- `test_distribution.py` 用模拟响应检查发布流程。
+- `rehearse` 按清单打包和编译，设置双语名称和演练标识，临时签名，归档并解压，隔离启动两次。只用模拟数据。
+- `preflight` 检查命令行工具和钥匙串里的 Developer ID Application 身份数量。失败时按提示处理。此步骤不验证 Apple 账户或公证凭据。
+
+请勿分发标识为 `org.example.robin.rehearsal`、版本为 `0.0.0` 或临时签名的演练包。
 
 ### 2. 决定主体、品牌和正式参数
 
@@ -75,13 +102,17 @@ python3 -B Tools/distribute.py preflight
 
 ### 3. 正式签名和 Apple 公证
 
-以下是不同操作的命令模板。用发行方核准的值替代大写占位符。签名会向 Apple 请求安全时间戳。只有 `submit` 会把刚生成的应用 ZIP 提交给 Apple 公证服务，执行前确认上传范围。应用包保留许可、版权和品牌说明，不含源码、操作指南、日历记录或皮肤包。
+以下是不同操作的命令模板。用发行方核准的值替代大写占位符。签名会向 Apple 请求安全时间戳。只有 `submit` 会把应用 ZIP 交给 Apple 公证。执行前请核对上传范围。
+
+应用包保留许可、版权和品牌说明，不含源码、操作指南、日历记录或皮肤包。
 
 ```bash
 python3 -B Tools/distribute.py sign --team TEAM_ID --bundle BUNDLE_ID --version X.Y.Z --build BUILD_NUMBER
 ```
 
-如同团队有多个身份，可用 `--identity` 在本机指定证书指纹。保存输出的 `signed-…` 目录名作为 RUN。签名阶段会检查 [Hardened Runtime、时间戳及签名类型](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)、应用标识、团队和[日历权限](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.security.personal-information.calendars)，并解压测试。确认核对完成后，单独执行以下命令。
+如同团队有多个身份，可用 `--identity` 在本机指定证书指纹。保存输出的 `signed-…` 目录名作为 RUN。
+
+签名阶段会检查 [Hardened Runtime、时间戳及签名类型](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)、应用标识、团队和[日历权限](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.security.personal-information.calendars)，并解压测试。确认核对完成后，单独执行以下命令。
 
 ```bash
 python3 -B Tools/distribute.py submit RUN --profile PROFILE_NAME --send-to-apple
@@ -95,4 +126,5 @@ python3 -B Tools/distribute.py finish RUN --profile PROFILE_NAME
 
 - 提交过程如果中断，在本机用 `xcrun notarytool history --keychain-profile PROFILE_NAME` 核实是否已提交。找到对应编号后，给 `finish` 追加 `--recover-id SUBMISSION_UUID`。如无对应记录，确认原因后重新生成签名任务。
 - 核对 Apple 日志中的 Accepted 状态、申请编号及原 ZIP 的 SHA-256。任何异常或警告均需处理。票据附在应用上，再重新压缩，解压复核签名、票据、系统分发检查及模拟启动。
-- 只有全部步骤成功才会在 `Build/Distribution/RUN/Ready/` 生成应用 ZIP、对应源码 ZIP 和 SHA256SUMS。不要分发上一级目录的提交包、日志、回执或演练包。正式交付前还应在另一台干净 Mac 上，以实际下载方式测试保留隔离标记的首次打开、断网打开、权限提示和升级路径，避免使用个人日历。
+- 只有全部步骤成功才会在 `Build/Distribution/RUN/Ready/` 生成应用 ZIP、对应源码 ZIP 和 SHA256SUMS。不要分发上一级目录的提交包、日志、回执或演练包。
+- 正式交付前还应在另一台干净 Mac 上，以实际下载方式测试保留隔离标记的首次打开、断网打开、权限提示和升级路径，避免使用个人日历。

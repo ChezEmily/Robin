@@ -35,8 +35,8 @@ struct CalendarPreferences: View {
         .alert(L("无法更改保存位置", "Couldn’t change the save location"), isPresented: $routeRejected) {
             Button(L("知道了", "OK"), role: .cancel) {}
         } message: {
-            Text(L("该日历已不可写。请刷新后重新选择，或选择仅存本机。",
-                   "That calendar is no longer writable. Refresh and choose again, or select On This Mac."))
+            Text(L("这个日历已无法保存新事项。请点「刷新」后重选，或选「仅存本机」。",
+                   "You can no longer save here. Click Refresh and try again, or choose On This Mac."))
         }
     }
 
@@ -51,19 +51,19 @@ struct CalendarPreferences: View {
             if ItemArea.allCases.contains(where: { access.route(for: $0) != .local }) {
                 Label(L("Mac 日历未连接", "Mac Calendars Disconnected"), systemImage: "calendar")
                     .font(.system(size: 17, weight: .semibold))
-                note(L("知更不会同步或更改日历。已选的保存位置仍保留。要在这些栏中新建事项，请重新连接或选择仅存本机。",
-                       "Robin won’t sync or change calendars while disconnected. Your save locations are unchanged. To add items in a column that uses a calendar, reconnect or select On This Mac."))
+                note(L("已保留两栏的保存位置。要在使用日历的栏里添加事项，请重新连接或选「仅存本机」。",
+                       "Your save locations are unchanged. To add items to a column that uses a calendar, reconnect or choose On This Mac."))
                 destinations
             } else {
                 Label(L("仅用知更", "Robin Only"), systemImage: "internaldrive")
                     .font(.system(size: 17, weight: .semibold))
-                note(L("新事项只保存在这台 Mac 上，无需日历权限，也不会同步到其他设备。",
-                       "New items stay on this Mac. Robin doesn’t need calendar access and won’t sync them to other devices."))
+                note(L("两栏都只存到这台 Mac，无需授权，也不会同步到其他设备。",
+                       "Items stay on this Mac without syncing. Neither column needs calendar access."))
             }
             Divider().padding(.vertical, 4)
             Label(L("Mac 日历", "Mac Calendars"), systemImage: "calendar").font(.headline)
-            note(L("连接需要 macOS 日历的“完全访问”权限。你可以勾选要显示的日历，并为每一栏选择新事项的保存位置。连接或断开都不会迁移已有事项。",
-                   "Connecting requires Full Access to calendars in macOS. Choose which calendars to show and where to save new items in each column. Connecting or disconnecting won’t move existing items."))
+            note(L("连接需要日历的「完全访问」权限。已有事项不会移动。\n连接后，你可以勾选想看的日历，为两栏分别选择保存位置。",
+                   "Connecting requires Full Access and won’t move existing items.\nChoose calendars to show and a save location for each column."))
             Button(L("连接 Mac 日历", "Connect Mac Calendars")) { access.connect() }
                 .buttonStyle(.borderedProminent)
                 .accessibilityIdentifier("calendars.connect")
@@ -74,8 +74,8 @@ struct CalendarPreferences: View {
 
     private var accountHelp: some View {
         VStack(alignment: .leading, spacing: 8) {
-            note(L("使用 iCloud 或 Google 日历前，请在这台 Mac 上添加账户并开启日历。跨设备同步由相应账户完成。",
-                   "To use iCloud or Google Calendar, add the account to this Mac and turn on Calendars. The account handles syncing across devices."))
+            note(L("想用 iCloud 或 Google？先在这台 Mac 上添加账户并打开「日历」。同步由账户负责。",
+                   "For iCloud or Google, add the account to this Mac and turn on Calendars. The account handles syncing."))
             Button(L("互联网账户…", "Internet Accounts…")) {
                 openSettings("com.apple.Internet-Accounts-Settings.extension")
             }
@@ -128,10 +128,10 @@ struct CalendarPreferences: View {
                 destinationRow(area)
             }
             if authorized && !access.isRefreshing && access.targets.isEmpty {
-                note(L("没有可写日历。可选择仅存本机，或在 Mac 上添加可写日历后刷新。",
-                       "No writable calendars are available. Select On This Mac, or add a writable calendar on this Mac and refresh."))
+                note(L("没有可保存新事项的日历。请选「仅存本机」，或添加可编辑的日历后点「刷新」。",
+                       "Choose On This Mac, or add a calendar you can edit and click Refresh."))
             } else if authorized {
-                note(L("两栏可选同一个日历。更改保存位置或断开连接都不会移动已有事项。",
+                note(L("两栏可以选同一个日历。更改保存位置或断开连接都不会移动已有事项。",
                        "Both columns can use the same calendar. Changing a save location or disconnecting won’t move existing items."))
             }
         }
@@ -199,8 +199,8 @@ struct CalendarPreferences: View {
                     .disabled(access.selected.isEmpty)
                     .accessibilityIdentifier("calendars.deselect")
             }
-            note(L("勾选要读入的日历。知更中创建的事项始终保留，保存位置不变。手动分栏优先，其次按标题分类，未匹配时使用右侧的默认栏。",
-                   "Choose which events to import. Items created in Robin stay visible. Save locations are unchanged. Manual choices take priority, then title rules, then the default on the right."))
+            note(L("勾选想看的日历，在右侧选默认栏。\n取消勾选不影响保存位置，你在知更里创建的事项仍会显示。",
+                   "Check a calendar to show it. Choose its default column on the right.\nUnchecking it keeps your Robin items visible and leaves save locations unchanged."))
             if !access.choices.isEmpty {
                 VStack(spacing: 9) {
                     ForEach(access.choices) { choice in
