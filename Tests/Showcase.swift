@@ -183,7 +183,7 @@ extension DesktopTests {
     static func showcaseSettings(_ model: MemoApp, window: NSWindow, defaults: UserDefaults,
                                  folder: URL, suffix: String) {
         precondition(model.calendars.localOnly)
-        // The usual minimum fits the longest tab. Fit these two short panes
+        // The usual minimum fits the longest tab. Fit the guide panes
         // to their text for the guide, then restore the normal window size.
         let minimum = window.contentMinSize
         window.contentMinSize = CGSize(width: minimum.width, height: 360)
@@ -194,7 +194,7 @@ extension DesktopTests {
         ColumnPreferences.setColor(.lavender, for: .work, defaults: defaults)
         ColumnPreferences.setName(L("日常", "Personal"), for: .life, defaults: defaults)
         model.handleWeek(.settings)
-        window.setContentSize(CGSize(width: 610, height: 455))
+        window.setContentSize(CGSize(width: 610, height: 672))
         settle()
         capture(window, name: "columns" + suffix, temp: folder)
         for area in ItemArea.allCases { ColumnPreferences.reset(area, defaults: defaults) }

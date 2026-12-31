@@ -10,6 +10,13 @@ private final class TestCalendarReader: CalendarReading, CalendarWriting, Calend
         get { permissionChecks += 1; return permission }
         set { permission = newValue }
     }
+    var seriesEdits = [RepeatScope]()
+    var scans = [[DeadlineItem]]()
+    var repairs = [AllDayCandidate]()
+    var lunarBatches = [LunarBatch]()
+    var scanReply: (@MainActor ([AllDayCandidate], Int) -> Void)?
+    var repairReply: (@MainActor (Result<Void, CalendarWriteError>) -> Void)?
+    var lunarReply: (@MainActor (Result<[MemoCalendarLink], CalendarWriteError>) -> Void)?
     var requests = 0
     var requestReply: (@MainActor (String?) -> Void)?
     var options = [CalendarChoice]()
@@ -52,6 +59,9 @@ private final class TestCalendarReader: CalendarReading, CalendarWriting, Calend
 @main
 struct CalendarAccessTests {
     @MainActor static func main() {
+        testManagedSeries()
+        testReviewConsent()
+        testLunarSubmission()
         testSaveDestinations()
         testExplicitPublication()
         testConnectionLifecycle()
@@ -916,5 +926,206 @@ struct CalendarAccessTests {
         }
         precondition(reader.writes.count == 1)
         print("PASS ordinary imported event updates only, fixed source, protected events, concurrent and stale saves")
+    }
+}
+
+extension TestCalendarReader: RepeatCalendarWriting, CalendarDayChecking, LunarCalendarWriting {
+    func editRepeating(_ original: DeadlineItem, draft: DeadlineItem, scope: RepeatScope,
+                       completion: @escaping @MainActor (Result<MemoCalendarLink, CalendarWriteError>) -> Void) {
+        seriesEdits.append(scope)
+        writeReply = completion
+    }
+    func checkDays(_ items: [DeadlineItem],
+                   completion: @escaping @MainActor ([AllDayCandidate], Int) -> Void) {
+        scans.append(items)
+        scanReply = completion
+    }
+    func shortenExtraDay(_ candidate: AllDayCandidate,
+                         completion: @escaping @MainActor (Result<Void, CalendarWriteError>) -> Void) {
+        repairs.append(candidate)
+        repairReply = completion
+    }
+    func writeLunar(_ batch: LunarBatch,
+                    completion: @escaping @MainActor (Result<[MemoCalendarLink], CalendarWriteError>) -> Void) {
+        lunarBatches.append(batch)
+        lunarReply = completion
+    }
+}
+
+extension CalendarAccessTests {
+    @MainActor private static func testManagedSeries() {
+        for name in ["iCloud", "On My Mac", "Google"] {
+            let suite = "local.chezemily.robin.test.series.\(UUID())"
+            let defaults = UserDefaults(suiteName: suite)!
+            defer { defaults.removePersistentDomain(forName: suite) }
+            let reader = TestCalendarReader()
+            reader.authorization = .fullAccess
+            let calendar = CalendarChoice(id: "hidden", title: "Example", account: name, writable: true, sourceID: "first")
+            reader.options = [calendar]
+            let access = CalendarAccess(defaults: defaults, reader: reader)
+            access.reload()
+            reader.complete()
+            precondition(access.lastRead != nil && access.isHiddenTarget(calendar.id))
+            let now = Date(timeIntervalSince1970: 1_800_000_000)
+            var draft = DeadlineItem(title: "Report", due: now)
+            draft.syncEnabled = true
+            draft.targetID = calendar.id
+            let rule = RepeatRule(frequency: .weekly, count: 4)
+            draft.repeatRule = rule
+            draft.area = .life
+            let root = CalendarDraft(draft).snapshot(calendarID: calendar.id, eventID: "root", externalID: "remote")
+            var written = false
+            access.publishLinks(draft) { written = (try? $0.get()) == [root] }
+            precondition(!written && reader.writes.count == 1)
+            reader.writeReply?(.success(root))
+            precondition(written && access.selected.isEmpty)
+            func occurrence(_ days: Int, id: String = "root", uid: String = "remote") -> CalendarOccurrence {
+                let start = Calendar.current.date(byAdding: .day, value: days, to: now)!
+                let instance = RepeatInstance(date: start, detached: false, masterStart: now, masterEnd: root.lastEnd,
+                                              masterTitle: root.lastTitle, masterAllDay: false, masterID: id, timeZone: nil)
+                return CalendarOccurrence(calendar: calendar, uid: uid, occurrence: start, title: root.lastTitle,
+                    start: start, end: start.addingTimeInterval(60), allDay: false, cancelled: false, declined: false,
+                    organizedByMe: true, eventID: id, externalID: uid, hasRecurrenceRules: true,
+                    repeatRule: rule, repeatInstance: instance)
+            }
+            reader.events = [occurrence(0), occurrence(7), occurrence(14), occurrence(21),
+                             occurrence(14, id: "wrong"), occurrence(7, uid: "wrong")]
+            reader.complete()
+            precondition(access.items.count == 4 && access.items.allSatisfy { access.isOwnSeries($0) && $0.area == .life })
+            precondition(access.items.allSatisfy { access.canEditImported($0) && $0.managedOccurrence == true })
+            let second = access.items[1]
+            defaults.set(now, forKey: "completion." + second.id.uuidString)
+            access.refreshCompletions()
+            precondition(access.items.filter { $0.completedAt != nil }.map(\.id) == [second.id])
+            let afterRestart = CalendarAccess(defaults: defaults, reader: reader)
+            afterRestart.reload()
+            reader.complete()
+            precondition(afterRestart.items == access.items && reader.writes.count == 1)
+            let current = access.items[1]
+            var edited = current
+            edited.title = "Change"
+            access.updateImported(current, changes: edited) {
+                guard case .failure(.changed) = $0 else { fatalError("Expected scope") }
+            }
+            precondition(reader.seriesEdits.isEmpty)
+            access.updateImported(current, changes: edited, scope: .future) {
+                guard case .failure(.changed) = $0 else { fatalError("Expected stale series guard") }
+            }
+            precondition(reader.seriesEdits == [.future] && reader.writes.count == 1)
+            reader.writeReply?(.failure(.changed))
+            reader.complete()
+            precondition(access.lastWriteIssue == CalendarWriteError.changed.rawValue)
+            var deletion = current
+            deletion.deletionScope = .future
+            access.deleteImported(deletion) { if case .failure = $0 { fatalError("Expected scoped deletion") } }
+            precondition(reader.deletes.count == 1 && reader.deletes.first?.deletionScope == .future)
+            reader.deleteReply?(.success(()))
+            precondition(access.items.count == 1 && access.items[0].due == now)
+            reader.events = [occurrence(0)]
+            reader.complete()
+            var differentSource = calendar
+            differentSource.sourceID = "other"
+            reader.options = [differentSource]
+            access.reload()
+            reader.complete()
+            precondition(access.items.isEmpty && access.lastWriteIssue == nil)
+            access.disconnect()
+            precondition(access.lastRead == nil && access.items.isEmpty)
+        }
+        print("PASS owned-only hidden calendar series, per-instance completion, restart, scope, stale and source guards")
+    }
+
+    @MainActor private static func testReviewConsent() {
+        let suite = "local.chezemily.robin.test.review.\(UUID())"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let calendar = CalendarChoice(id: "visible", title: "Example", account: "Mac", writable: true)
+        let reader = TestCalendarReader()
+        reader.authorization = .fullAccess
+        reader.options = [calendar]
+        let access = CalendarAccess(defaults: defaults, reader: reader)
+        access.reload()
+        reader.complete()
+        let cal = Calendar(identifier: .gregorian)
+        let day = cal.dateInterval(of: .day, for: Date())!
+        var row = DeadlineItem(title: "All day", due: day.start, end: day.end, allDay: true)
+        row.syncEnabled = true
+        row.targetID = calendar.id
+        var observed = CalendarDraft(row).snapshot(calendarID: calendar.id, eventID: "event", externalID: "outside")
+        row.calendarLink = observed
+        observed.lastEnd = cal.dateInterval(of: .day, for: day.end)!.end
+        let candidate = AllDayCandidate(item: row, observed: observed)
+        var repaired = [DeadlineItem]()
+        access.dayRepairCompleted = { repaired.append($0) }
+        access.storedItems = { [row] in [row] }
+        access.scanOlderAllDayItems()
+        precondition(reader.scans.isEmpty)
+        access.setSelected([calendar.id])
+        reader.complete()
+        access.confirmDayRepair(candidate)
+        precondition(reader.repairs.isEmpty && reader.writes.isEmpty)
+        access.scanOlderAllDayItems()
+        precondition(access.dayCheckBusy && reader.scans == [[row]])
+        reader.scanReply?([candidate], 0)
+        precondition(access.dayCandidates == [candidate] && reader.repairs.isEmpty && !access.dayCheckBusy)
+        access.preventCalendarRepair = { true }
+        access.confirmDayRepair(candidate)
+        precondition(reader.repairs.isEmpty)
+        access.preventCalendarRepair = { false }
+        access.storedItems = { [] }
+        access.confirmDayRepair(candidate)
+        precondition(reader.repairs.isEmpty)
+        access.storedItems = { [row] in [row] }
+        access.confirmDayRepair(candidate)
+        precondition(reader.repairs == [candidate] && reader.writes.isEmpty && reader.deletes.isEmpty)
+        precondition(repaired.isEmpty)
+        reader.repairReply?(.success(()))
+        precondition(repaired == [row])
+        reader.complete()
+        precondition(access.dayCandidates.isEmpty && !access.dayCheckBusy)
+        access.scanOlderAllDayItems()
+        access.disconnect()
+        reader.scanReply?([candidate], 0)
+        precondition(access.dayCandidates.isEmpty && !access.dayCheckBusy && reader.repairs.count == 1)
+        print("PASS legacy review ignores hidden calendars, never writes on scan, requires one confirmed current record")
+    }
+
+    @MainActor private static func testLunarSubmission() {
+        let suite = "local.chezemily.robin.test.lunar.\(UUID())"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let reader = TestCalendarReader()
+        let target = CalendarChoice(id: "life", title: "Example", account: "iCloud", writable: true)
+        reader.options = [target]
+        reader.authorization = .fullAccess
+        let access = CalendarAccess(defaults: defaults, reader: reader)
+        access.reload()
+        reader.complete()
+        let day = Calendar(identifier: .gregorian).dateInterval(of: .day, for: Date())!
+        var item = DeadlineItem(title: "Birthday", due: day.start, end: day.end, allDay: true)
+        item.special = .birthday
+        item.lunar = LunarBirthday(month: 8, day: 15)
+        item.targetID = target.id
+        item.syncEnabled = true
+        var received = [MemoCalendarLink]()
+        var ok = false
+        access.publishLinks(item) { received = try! $0.get(); ok = true }
+        precondition(reader.writes.isEmpty && reader.lunarBatches.count == 1 && !ok)
+        let links = reader.lunarBatches[0].entries.enumerated().map { index, entry -> MemoCalendarLink in
+            var link = entry.snapshot
+            link.eventID = "day\(index)"
+            return link
+        }
+        reader.lunarReply?(.success(links))
+        reader.complete()
+        precondition(ok && received == links && links.count == 5)
+        item.lunarLinks = links
+        item.calendarLink = links[0]
+        precondition(access.canDeleteStored(item))
+        access.deleteLinked(item) { if case .failure = $0 { fatalError("Expected linked batch") } }
+        precondition(reader.deletes.first?.calendarLinks == links)
+        reader.deleteReply?(.success(()))
+        reader.complete()
+        print("PASS hidden iCloud lunar batch submission and deletion keep all five original IDs")
     }
 }

@@ -2,9 +2,12 @@
 import Foundation
 import EventKit
 
-// Only synthetic events and recurrence rules. Never instantiate an event store.
+// Synthetic objects only. EKEvent needs a store for its initializer.
+// No permission request, calendar read or write is made by these tests.
 @main
 struct CalendarSyncTests {
+    private static let syntheticStore = EKEventStore()
+
     private static func date(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 0, _ minute: Int = 0) -> Date {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = .current
@@ -19,6 +22,9 @@ struct CalendarSyncTests {
     }
 
     static func main() {
+        testEventKitBoundaries()
+        testExtraDayCandidates()
+        testLunarBatch()
         testDeadlineAndMerge()
         testIntervals()
         testAnnualSeries()
@@ -31,6 +37,174 @@ struct CalendarSyncTests {
         testPhoneEdits()
         testCachedPresence()
         print("PASS calendar drafts, scoped deduplication, remote edits, annual events and local opt-out")
+    }
+
+    private static func checkAllDay(_ start: Date, _ end: Date, yearly: Bool = false) {
+        let event = EKEvent(eventStore: syntheticStore)
+        event.setRobinDates(start: start, end: end, allDay: true)
+        if yearly {
+            event.addRecurrenceRule(EKRecurrenceRule(recurrenceWith: .yearly, interval: 1, end: nil))
+        }
+        // Check EventKit's own fields as well as the round-trip. A matching
+        // pair of faulty conversions could otherwise hide an extra day.
+        precondition(event.isAllDay && event.startDate == start)
+        precondition(event.endDate == end.addingTimeInterval(-1))
+        precondition(event.robinEnd == end)
+    }
+
+    private static func testEventKitBoundaries() {
+        let first = date(2027, 6, 18), next = date(2027, 6, 19)
+        checkAllDay(first, next)
+        checkAllDay(first, next, yearly: true)
+        checkAllDay(first, date(2027, 6, 20))
+        checkAllDay(date(2027, 12, 30), date(2028, 1, 2))
+        // These days last 23 and 25 hours respectively in North America.
+        checkAllDay(date(2027, 3, 14), date(2027, 3, 15))
+        checkAllDay(date(2027, 11, 7), date(2027, 11, 8))
+
+        // Reproduce the original direct write and verify that a real two-day
+        // event is not silently shortened by the read conversion.
+        let event = EKEvent(eventStore: syntheticStore)
+        event.isAllDay = true
+        event.startDate = first
+        event.endDate = next
+        precondition(event.endDate == date(2027, 6, 20).addingTimeInterval(-1))
+        precondition(event.robinEnd == date(2027, 6, 20))
+        event.setRobinDates(start: first, end: next, allDay: true)
+        precondition(event.endDate == next.addingTimeInterval(-1) && event.robinEnd == next)
+
+        // A timed event ending at midnight must keep its exact end, even
+        // when converting an existing all-day event to a timed one.
+        let evening = date(2027, 6, 18, 21, 30)
+        event.setRobinDates(start: evening, end: next, allDay: false)
+        precondition(!event.isAllDay && event.startDate == evening)
+        precondition(event.endDate == next && event.robinEnd == next)
+        let late = next.addingTimeInterval(-1)
+        event.setRobinDates(start: evening, end: late, allDay: false)
+        precondition(event.endDate == late && event.robinEnd == late)
+        print("PASS unsaved EventKit all-day boundaries, yearly and multi-day spans, DST and timed midnight")
+    }
+
+    private static func testLunarBatch() {
+        let cal = Calendar(identifier: .gregorian)
+        let base = date(2026, 1, 1)
+        var row = DeadlineItem(title: "示例生日", due: base, end: date(2026, 1, 2), allDay: true)
+        row.special = .birthday
+        row.lunar = LunarBirthday(month: 8, day: 15)
+        row.syncEnabled = true
+        row.targetID = "life"
+        let a = try! LunarBatch(row, now: base, extending: false)
+        precondition(a.entries.count == 5 && a.entries.allSatisfy { $0.original == nil && $0.snapshot.lastAllDay })
+        let links = a.entries.enumerated().map { i, entry -> MemoCalendarLink in
+            var link = entry.snapshot
+            link.eventID = "event\(i)"
+            link.externalID = "server\(i)"
+            return link
+        }
+        precondition(links[0].lastStart == date(2026, 9, 25) && links[1].lastStart == date(2027, 9, 15))
+        precondition(links.allSatisfy { LunarBirthday(date: $0.lastStart) == row.lunar })
+        for link in links {
+            precondition(cal.dateInterval(of: .day, for: link.lastStart)?.end == link.lastEnd)
+            checkAllDay(link.lastStart, link.lastEnd)
+        }
+        row.lunarLinks = links
+        row.calendarLink = links.first
+        precondition(!LunarBatch.needsExtension(row, now: date(2026, 9, 25, 23)))
+        precondition(LunarBatch.needsExtension(row, now: date(2026, 9, 26)))
+        let b = try! LunarBatch(row, now: date(2026, 9, 26), extending: true)
+        precondition(b.history == [links.first!] && b.entries.prefix(4).allSatisfy(\.unchanged))
+        precondition(b.entries.last!.original == nil && cal.component(.year, from: b.entries.last!.snapshot.lastStart) == 2031)
+        var change = row
+        change.title = "新名字"
+        change.lunar = LunarBirthday(month: 9, day: 9)
+        let edit = try! LunarBatch(change, now: base, extending: false)
+        precondition(edit.entries.map { $0.original! } == links)
+        precondition(edit.entries.allSatisfy { !$0.unchanged && $0.snapshot.lastTitle == "【生日】新名字" })
+        precondition((try? LunarBatch(change, now: date(2026, 9, 26), extending: true)) == nil)
+        var history = row
+        history.lunar = LunarBirthday(month: 1, day: 1)
+        history.title = "新名字"
+        if Date() >= links[0].lastEnd {
+            let old = history.occurrence(onOrAfter: base)
+            precondition(old.due == links[0].lastStart && old.title == row.title)
+        }
+        var duplicate = row
+        duplicate.lunarLinks![1] = links[0]
+        precondition((try? LunarBatch.validatedLinks(duplicate)) == nil)
+        var incomplete = row
+        incomplete.lunarLinks?.removeLast()
+        precondition((try? LunarBatch.validatedLinks(incomplete)) == nil)
+        var wrong = row
+        wrong.targetID = "work"
+        precondition((try? LunarBatch.validatedLinks(wrong)) == nil)
+        let incoming = links.map(remote)
+        precondition(CalendarMerge.visible(local: [row], remote: incoming) == [row])
+        precondition(CalendarMerge.ingest(row, from: incoming) == row)
+        var edited = incoming[2]
+        edited.calendarLink?.lastTitle = "Phone edit"
+        let flagged = CalendarMerge.ingest(row, from: [edited])
+        precondition(flagged.lunar == row.lunar && flagged.title == row.title && flagged.syncIssue != nil)
+        precondition(!LunarBatch.needsExtension(flagged, now: date(2031, 1, 1)))
+        var temporarilyUnavailable = row
+        temporarilyUnavailable.syncIssue = CalendarWriteError.unavailable.rawValue
+        precondition(LunarBatch.needsExtension(temporarilyUnavailable, now: date(2031, 1, 1)))
+        let source = CalendarChoice(id: "life", title: "生活", account: "Google", writable: true)
+        var event = CalendarOccurrence(calendar: source, uid: "event0", occurrence: nil, title: links[0].lastTitle,
+            start: links[0].lastStart, end: links[0].lastEnd, allDay: true, cancelled: false, declined: false,
+            organizedByMe: true, eventID: "event0", externalID: "server0")
+        try! LunarBatch.check(links[0], observed: event)
+        event.hasAttendees = true
+        precondition((try? LunarBatch.check(links[0], observed: event)) == nil)
+        event.hasAttendees = false
+        event.hasRecurrenceRules = true
+        precondition((try? LunarBatch.check(links[0], observed: event)) == nil)
+        event.hasRecurrenceRules = false
+        event.eventID = "lookalike"
+        precondition((try? LunarBatch.check(links[0], observed: event)) == nil)
+        print("PASS 5 lunar dates, annual renewal, editing, deduplication, history and protected deletes")
+    }
+
+    private static func testExtraDayCandidates() {
+        let start = date(2027, 6, 18), end = date(2027, 6, 19)
+        let link = MemoCalendarLink(calendarID: "test", eventID: "unique", externalID: "uid",
+                                    lastTitle: "All day", lastStart: start, lastEnd: end,
+                                    lastAllDay: true, lastSpecial: nil)
+        var original = DeadlineItem(title: "All day", due: start, end: end, allDay: true)
+        original.syncEnabled = true
+        original.calendarLink = link
+        original.targetID = link.calendarID
+        var old = link
+        old.lastEnd = date(2027, 6, 20)
+        precondition(AllDayCandidate.canCheck(original))
+        let candidate = AllDayCandidate(item: original, observed: old)
+        precondition(candidate.mutationSpan(occurrence: nil, rules: [], recurring: false) == .thisEvent)
+        let yearly = EKRecurrenceRule(recurrenceWith: .yearly, interval: 1, end: nil)
+        precondition(candidate.mutationSpan(occurrence: start, rules: [yearly], recurring: true) == nil)
+        precondition(CalendarMerge.ingest(original, from: [remote(old)]) == original)
+        for invalidate in [
+            { (l: inout MemoCalendarLink) in l.lastTitle = "Renamed" },
+            { $0.calendarID = "another" }, { $0.externalID = "another" }, { $0.eventID = "another" },
+            { $0.lastEnd = date(2027,6,21) }, { $0.lastStart = date(2027,6,19) }, { $0.lastAllDay = false }
+        ] as [(inout MemoCalendarLink) -> Void] {
+            var wrong = old
+            invalidate(&wrong)
+            precondition(!AllDayCandidate.isExtraDay(intended: link, observed: wrong))
+        }
+        var corrected = original
+        corrected.calendarLink?.correctedAllDay = true
+        precondition(!AllDayCandidate.canCheck(corrected))
+        precondition(CalendarMerge.ingest(corrected, from: [remote(old)]).end == old.lastEnd)
+        var annual = original
+        annual.special = .birthday
+        annual.calendarLink?.lastSpecial = .birthday
+        annual.calendarLink?.lastTitle = "【生日】Example"
+        old.lastSpecial = .birthday
+        old.lastTitle = "【生日】Example"
+        let birthday = AllDayCandidate(item: annual, observed: old)
+        precondition(birthday.mutationSpan(occurrence: start, rules: [yearly], recurring: true) == .futureEvents)
+        precondition(birthday.mutationSpan(occurrence: nil, rules: [], recurring: false) == nil)
+        precondition(birthday.mutationSpan(occurrence: start, rules: [yearly,yearly], recurring: true) == nil)
+        print("PASS optional legacy all-day review, exact IDs, date guards, annual and intentional extensions")
     }
 
     // The title and first date can stay unchanged when another device changes
@@ -53,6 +227,10 @@ struct CalendarSyncTests {
         }
         precondition(span([simple]) == .futureEvents)
         precondition(span([yearly(month: 9, day: 6)]) == .futureEvents)
+        let multipleMonths = EKRecurrenceRule(recurrenceWith: .yearly, interval: 1, daysOfTheWeek: nil,
+            daysOfTheMonth: [6], monthsOfTheYear: nil, weeksOfTheYear: nil,
+            daysOfTheYear: nil, setPositions: nil, end: nil)
+        precondition(span([multipleMonths]) == nil, "An unconstrained day of each month is not a simple birthday")
         for rules in [[], [monthly], [limited], [simple, simple], [yearly(month: 10, day: 6)],
                       [yearly(month: 9, day: 7)]] {
             precondition(span(rules) == nil)

@@ -5,7 +5,7 @@ import EventKit
 import AVFoundation
 
 // A memory-only account. No EKEventStore is constructed in the desktop tests.
-private final class SampleCalendar: CalendarReading, CalendarWriting, CalendarDeleting {
+private final class SampleCalendar: CalendarReading, CalendarWriting, LunarCalendarWriting, CalendarDeleting {
     private let english: Bool
     init(english: Bool = false) { self.english = english }
     var account: CalendarChoice { CalendarChoice(id: "demo", title: english ? "Schedule" : "日程", account: "Google", writable: true, sourceID: "demo-google") }
@@ -26,6 +26,27 @@ private final class SampleCalendar: CalendarReading, CalendarWriting, CalendarDe
     var writeError: CalendarWriteError?
     func newDraft(_ item: DeadlineItem) -> DeadlineItem {
         item.calendarDraft(original: nil, destination: account.id, localOnly: false)
+    }
+    func writeLunar(_ batch: LunarBatch,
+                    completion: @escaping @MainActor (Result<[MemoCalendarLink], CalendarWriteError>) -> Void) {
+        let target = writable.first { $0.id == batch.calendarID }!
+        var links = batch.history
+        for entry in batch.entries {
+            var link = entry.snapshot
+            if let original = entry.original {
+                let existing = events.firstIndex { $0.eventID == original.eventID }!
+                try! LunarBatch.check(original, observed: events[existing])
+                events.remove(at: existing)
+            } else {
+                link.eventID = "demo-" + UUID().uuidString
+                link.externalID = link.eventID
+            }
+            events.append(CalendarOccurrence(calendar: target, uid: link.eventID, occurrence: nil,
+                title: link.lastTitle, start: link.lastStart, end: link.lastEnd, allDay: true, cancelled: false,
+                declined: false, organizedByMe: true, eventID: link.eventID, externalID: link.externalID))
+            links.append(link)
+        }
+        DispatchQueue.main.async { completion(.success(links)) }
     }
     func deleteLinked(_ item: DeadlineItem,
                       completion: @escaping @MainActor (Result<Void, CalendarDeleteError>) -> Void) {
@@ -746,6 +767,210 @@ struct DesktopTests {
         print("PASS fixed three and seven days from today, midnight update, New Year and detail reset")
     }
 
+    // Read only this process's AppKit tree. SwiftUI's label widths and the
+    // native popover arrow can vary between macOS releases.
+    private static func controlFrame(_ root: Any, named name: String, depth: Int = 0) -> CGRect? {
+        guard depth < 35, let element = root as? NSAccessibilityProtocol else { return nil }
+        if element.accessibilityIdentifier() == name || element.accessibilityLabel() == name {
+            return element.accessibilityFrame()
+        }
+        for child in element.accessibilityChildren() ?? [] {
+            if let frame = controlFrame(child, named: name, depth: depth + 1) { return frame }
+        }
+        return nil
+    }
+
+    private static func tap(_ window: NSWindow, _ id: String, fallbackX: CGFloat, y: CGFloat) {
+        if let frame = controlFrame(window.contentView!, named: id), !frame.isEmpty {
+            let center = window.convertPoint(fromScreen: CGPoint(x: frame.midX, y: frame.midY))
+            if window.contentView!.bounds.contains(center) {
+                click(window, center.x, window.contentView!.bounds.height - center.y)
+                return
+            }
+        }
+        click(window, fallbackX, y)
+    }
+
+    private static func checkBeta(_ model: MemoApp, _ sample: SampleCalendar, _ access: CalendarAccess,
+                                    folder: URL, enter: (String, NSWindow) -> Void) throws {
+        let cal = FormDates.calendar
+        let session = model.weekSession
+        let today = cal.startOfDay(for: Date())
+        precondition(access.setRoute(.local, for: .work))
+        precondition(access.route(for: .life) == .calendar(sample.account.id))
+        model.handle(.addIn(today, .work))
+        settle(0.45)
+        let week = NSApp.windows.first { $0.title == "周历" && $0.isVisible }!
+        let size = week.contentView!.bounds.size
+        enter("每周一、三下午两点到三点组会，共四次", week)
+        capture(week, name: "beta-repeat-recognized", temp: folder)
+        let expected = RepeatRule(frequency: .weekly, weekdays: [2, 4], count: 4)
+        guard let draft = session.draft, draft.title == "组会", draft.repeatRule == expected,
+              draft.end?.timeIntervalSince(draft.due) == 3600, cal.component(.hour, from: draft.due) == 14
+        else { fatalError("Expected a four-meeting series from the Chinese quick entry") }
+        precondition(sample.writes.isEmpty && sample.events.isEmpty && model.store.items.isEmpty)
+        let before = Set(NSApp.windows.filter(\.isVisible).map(\.windowNumber))
+        tap(week, "repeat.settings", fallbackX: size.width - 143, y: 375)
+        func popover() -> NSWindow? {
+            NSApp.windows.first { $0.isVisible && !before.contains($0.windowNumber) &&
+                $0.frame.width > 290 && $0.frame.height > 170 && $0.contentView != nil }
+        }
+        waitForUI { popover() != nil }
+        guard let options = popover() else { fatalError("Missing repeat popover") }
+        settle(0.3)
+        capture(options, name: "beta-repeat-panel", temp: folder)
+
+        let preview = EditorTimes(item: draft).occurrencePreview(expected)
+        let range = DateInterval(start: today, end: cal.date(byAdding: .day, value: 28, to: today)!)
+        func meetings() -> [DeadlineItem] {
+            LocalSeries.visible(model.store.items, windows: [range])
+                .filter { $0.localSeriesID != nil }.sorted { $0.due < $1.due }
+        }
+        tap(options, "repeat.done", fallbackX: options.contentView!.bounds.width - 54,
+            y: options.contentView!.bounds.height - 41)
+        waitForUI { !options.isVisible }
+        precondition(!options.isVisible && session.draft?.repeatRule == expected)
+        model.changeLanguage(.english)
+        settle(0.4)
+        capture(week, name: "beta-repeat-en", temp: folder)
+        model.changeLanguage(.chinese)
+        settle(0.4)
+        click(week, size.width - 60, size.height - 31)
+        waitForUI { session.request == nil && model.store.items.count == 1 }
+        let saved = meetings()
+        precondition(model.store.items.first?.isLocal == true && saved.count == 4)
+        precondition(saved.allSatisfy { $0.repeatRule == expected } && Set(saved.map(\.id)).count == 4)
+        precondition(preview.dates == Array(saved.prefix(3).map(\.due)) && preview.last == saved.last?.due)
+        precondition(sample.writes.isEmpty && sample.events.isEmpty)
+        capture(week, name: "beta-repeat-week", temp: folder)
+        model.toggle(saved[0])
+        precondition(meetings().filter { $0.completedAt != nil }.map(\.id) == [saved[0].id])
+        model.toggle(meetings()[0])
+        precondition(meetings() == saved)
+
+        func thisOnly(_ name: String, _ action: () -> Void) {
+            let timer = Timer(timeInterval: 0.12, repeats: true) { timer in
+                MainActor.assumeIsolated {
+                    guard let dialog = NSApp.modalWindow else { return }
+                    timer.invalidate()
+                    capture(dialog, name: name, temp: folder)
+                    NSApp.stopModal(withCode: .alertFirstButtonReturn)
+                }
+            }
+            RunLoop.main.add(timer, forMode: .modalPanel)
+            action()
+            settle(0.45)
+            precondition(!timer.isValid, "A scope choice is required before editing or deleting a series")
+        }
+        let selected = saved[1]
+        model.handleWeek(.edit(selected))
+        settle(0.4)
+        guard let edit = session.request, var update = session.draft else {
+            fatalError("Expected an editable local occurrence")
+        }
+        update.due = cal.date(byAdding: .day, value: 1, to: selected.due)!
+        update.end = update.due.addingTimeInterval(3600)
+        thisOnly("beta-edit-scope") { model.handleWeek(.save(edit, update)) }
+        let changed = meetings()
+        precondition(changed.count == 4 && changed.map(\.id) == saved.map(\.id))
+        precondition(changed[1].isRepeatException && changed[1].due == update.due && changed[1].end == update.end)
+        precondition(saved.filter { $0.id != selected.id }.allSatisfy(changed.contains))
+        let target = saved[2]
+        model.handleWeek(.navigate(WeekLayout.monday(containing: target.due)))
+        model.handleWeek(.edit(target))
+        settle(0.35)
+        let host = week.contentViewController as! NSHostingController<WeekView>
+        func targetVisible() -> Bool { host.rootView.items.contains { $0.id == target.id } }
+        precondition(targetVisible())
+        thisOnly("beta-delete-scope") { model.handleWeek(.delete(target)) }
+        precondition(session.deletions.pending.map { $0.item.id } == [target.id] && !targetVisible())
+        NSApp.activate(ignoringOtherApps: true)
+        week.makeKeyAndOrderFront(nil)
+        sendKey(to: week, code: 6, flags: .command)
+        waitForUI { targetVisible() }
+        precondition(session.deletions.pending.isEmpty && targetVisible() && meetings() == changed)
+        precondition(sample.deletions.isEmpty && sample.events.isEmpty && sample.writes.isEmpty)
+        print("PASS local series preview, save, individual completion, edit, delete and Command-Z")
+
+        model.handle(.addIn(today, .life))
+        settle(0.45)
+        enter("农历八月十五是妈妈生日", week)
+        let midAutumn = LunarBirthday(month: 8, day: 15)
+        guard let birthday = session.draft, birthday.lunar == midAutumn, birthday.special == .birthday,
+              birthday.targetID == sample.account.id else { fatalError("Expected a lunar birthday in the simulated calendar") }
+        if let frame = controlFrame(week.contentView!, named: "annual.preview"), !frame.isEmpty {
+            let arrow = week.convertPoint(fromScreen: CGPoint(x: frame.minX + 5, y: frame.midY))
+            click(week, arrow.x, size.height - arrow.y)
+        }
+        capture(week, name: "beta-lunar-zh", temp: folder)
+        model.changeLanguage(.english)
+        settle(0.4)
+        capture(week, name: "beta-lunar-en", temp: folder)
+        precondition(session.draft?.lunar == midAutumn && session.draft?.special == .birthday)
+        week.makeKeyAndOrderFront(nil)
+        settle(0.25)
+        tap(week, "week.save", fallbackX: size.width - 60, y: size.height - 31)
+        waitForUI { session.request == nil && model.store.items.count == 2 && sample.events.count == 5 }
+        if session.request != nil || model.store.items.count != 2 || sample.events.count != 5 {
+            print("Unfinished sample", session.request != nil, session.draft?.id == session.request?.id, session.busy, model.store.items.count, sample.events.count)
+            capture(week, name: "beta-before-failure", temp: folder)
+        }
+        let restored = try DeadlineStore(directory: folder.appendingPathComponent("TestData"))
+        precondition(restored.items == model.store.items && restored.items.count == 2)
+        let stored = restored.items.first { $0.lunar == midAutumn }!
+        let links = try LunarBatch.validatedLinks(stored)
+        let next = birthday.lunarOccurrences(onOrAfter: Date(), count: 5)
+        precondition(links.count == 5 && links.map(\.eventID) == sample.events.map(\.eventID))
+        precondition(sample.events.map(\.start) == next.map(\.due))
+        precondition(sample.events.allSatisfy { $0.allDay && $0.end == cal.date(byAdding: .day, value: 1, to: $0.start) })
+        precondition(meetings() == changed && sample.writes.isEmpty && sample.deletions.isEmpty)
+        print("PASS lunar birthday entry, bilingual draft, five simulated all-day calendar events and reload")
+        model.changeLanguage(.chinese)
+        func settings(_ name: String) -> NSWindow {
+            let menu = model.statusMenu()
+            menu.performActionForItem(at: menu.items.firstIndex { $0.representedObject as? String == name }!)
+            settle(0.4)
+            return NSApp.windows.first { $0.title == "便签与周历设置" && $0.isVisible }!
+        }
+        let dates = settings("dateOptions")
+        capture(dates, name: "beta-dates", temp: folder)
+        let pane = settings("backups")
+        tap(pane, "backup.save", fallbackX: 70, y: 165)
+        capture(pane, name: "beta-backup", temp: folder)
+        let folderURL = model.store.fileURL.deletingLastPathComponent().appendingPathComponent("Backups")
+        let files = try FileManager.default.contentsOfDirectory(at: folderURL, includingPropertiesForKeys: nil)
+        guard files.count == 1 else { fatalError("Expected one manual backup") }
+        let archive = try Data(contentsOf: files[0])
+        let original = model.store.items
+        let fresh = try LocalBackup.preview(archive, against: original)
+        precondition(fresh.items == original.filter(\.isLocal) && fresh.unchanged == 1)
+        var modified = original
+        modified[0].title = "Changed locally"
+        try model.store.save(modified)
+        let plan = try LocalBackup.preview(archive, against: modified)
+        try model.restoreBackup(plan, replace: false, styles: true)
+        precondition(Set(model.store.items.map(\.id)) == Set(original.map(\.id)) &&
+                     original.allSatisfy(model.store.items.contains) && sample.events.count == 5)
+        let snapshots = try FileManager.default.contentsOfDirectory(at: folderURL, includingPropertiesForKeys: nil)
+        let previous = try LocalBackup.preview(Data(contentsOf: snapshots.first { $0.lastPathComponent.hasPrefix("Before-Restore") }!), against: model.store.items)
+        precondition(previous.items == modified.filter(\.isLocal))
+        print("PASS backup button, local-only restore, pre-restore snapshot and linked item preserved")
+        let beyond = cal.date(byAdding: .month, value: 5, to: today)!
+        var converted = DeadlineItem(title: "Completed single", due: beyond, completedAt: today)
+        precondition(model.save(converted))
+        converted.repeatRule = RepeatRule(frequency: .weekly, count: 2)
+        precondition(model.save(converted))
+        let snapshot = try DeadlineStore(directory: folder.appendingPathComponent("TestData"))
+        let convertedRows = LocalSeries.visible(snapshot.items, windows: [
+            DateInterval(start: beyond, duration: 14 * 86400)
+        ]).filter { $0.localSeriesID == converted.id }
+        precondition(convertedRows.count == 2 && convertedRows[0].completedAt == today
+                     && convertedRows[1].completedAt == nil)
+        let catalog = LocalSeries.library(snapshot.items, windows: [range])
+        precondition(catalog.contains(convertedRows[0]) && sample.events.count == 5)
+        print("PASS converting a completed local item keeps its first completion and remains findable outside the current calendar")
+    }
+
     static func main() throws {
         guard CommandLine.arguments.count == 3 else { throw CocoaError(.fileNoSuchFile) }
         setbuf(stdout, nil)
@@ -787,7 +1012,7 @@ struct DesktopTests {
         }
         // Existing tests exercise commit-time success and failure handling.
         // The undo fixture below runs the real delay and keyboard path.
-        if mode != "undo" && !offline { model.weekSession.deletions.delay = .zero }
+        if mode != "undo" && mode != "beta" && !offline { model.weekSession.deletions.delay = .zero }
         app.delegate = model
         app.finishLaunching()
         if model.store == nil { model.applicationDidFinishLaunching(Notification(name: NSApplication.didFinishLaunchingNotification)) }
@@ -824,6 +1049,10 @@ struct DesktopTests {
             settle()
             precondition(access.selected == [sample.account.id])
             precondition(ItemArea.allCases.allSatisfy { access.route(for: $0) == .calendar(sample.account.id) })
+        }
+        if mode == "beta" {
+            try checkBeta(model, sample, access, folder: folder) { enterTitle($0, in: $1, recognize: true) }
+            return
         }
         if mode.hasPrefix("showcase-") {
             let english = mode == "showcase-en"
@@ -867,7 +1096,7 @@ struct DesktopTests {
             precondition(access.setRoute(.calendar(sample.work.id), for: .work))
             precondition(access.setRoute(.calendar(sample.life.id), for: .life))
             openCalendars()
-            window.setContentSize(CGSize(width: 610, height: 680))
+            window.setContentSize(CGSize(width: 610, height: 820))
             capture(window, name: "calendars" + suffix, temp: folder)
             let menu = model.statusMenu()
             menu.performActionForItem(at: menu.items.firstIndex { ($0.representedObject as? String) == "skinOptions" }!)
@@ -889,30 +1118,32 @@ struct DesktopTests {
             let settings = app.windows.first { $0.title == "便签与周历设置" && $0.isVisible }!
             capture(settings, name: "calendar-opt-in", temp: folder)
             precondition(access.localOnly && factoryCalls == 0 && sample.requests == 0 && sample.reads == 0)
-            click(settings, 69, 231) // Connect Mac Calendars
+            tap(settings, "calendars.connect", fallbackX: 69, y: 231) // Connect Mac Calendars
             waitForUI { access.targets.count == 3 }
             precondition(factoryCalls == 1 && sample.requests == 1 && sample.reads > 0)
             precondition(access.selected.isEmpty && access.items.isEmpty)
             precondition(ItemArea.allCases.allSatisfy { access.route(for: $0) == .local })
+            settings.setContentSize(CGSize(width: 580, height: 710))
+            capture(settings, name: "connected", temp: folder)
             let probe = MenuProbe()
             let center = NotificationCenter.default
             center.addObserver(probe, selector: #selector(MenuProbe.started(_:)),
                                name: NSMenu.didBeginTrackingNotification, object: nil)
             probe.choose = sample.life.displayName
-            click(settings, 368, 218)
+            tap(settings, "calendars.route.life", fallbackX: 368, y: 241)
             precondition(probe.opened.last?.items.map(\.title) ==
                          ["仅存本机", sample.account.displayName, sample.work.displayName, sample.life.displayName])
             precondition(access.route(for: .life) == .calendar(sample.life.id))
             probe.choose = sample.work.displayName
-            click(settings, 368, 186)
+            tap(settings, "calendars.route.work", fallbackX: 368, y: 209)
             precondition(access.route(for: .work) == .calendar(sample.work.id))
             probe.choose = "仅存本机"
-            click(settings, 368, 186)
+            tap(settings, "calendars.route.work", fallbackX: 368, y: 209)
             precondition(access.route(for: .work) == .local)
-            click(settings, 40, 416) // Only show the iCloud source.
+            tap(settings, "calendars.show.\(sample.work.id)", fallbackX: 40, y: 465) // Only show the iCloud source.
             precondition(access.selected == [sample.work.id])
             probe.choose = "生活"
-            click(settings, 480, 449) // The imported source fallback isn't a save destination.
+            tap(settings, "calendars.column.\(sample.life.id)", fallbackX: 480, y: 498) // The imported source fallback isn't a save destination.
             precondition(access.area(for: sample.life) == .life)
             precondition(access.route(for: .work) == .local && access.route(for: .life) == .calendar(sample.life.id))
             settings.setContentSize(CGSize(width: 580, height: 680))
@@ -941,12 +1172,13 @@ struct DesktopTests {
             commit(week)
             precondition(model.store.items.first?.isLocal == true && sample.writes.isEmpty)
             _ = newItem("公园散步", .life)
+            capture(week, name: "choose-calendar", temp: folder)
             precondition(model.weekSession.draft?.targetID == sample.life.id)
             probe.choose = "仅存本机"
-            click(week, week.contentView!.bounds.width - 155, 362)
+            tap(week, "week.destination", fallbackX: week.contentView!.bounds.width - 155, y: 399)
             precondition(model.weekSession.draft?.isLocal == true && access.route(for: .life) == .calendar(sample.life.id))
             probe.choose = "跟随「生活」栏"
-            click(week, week.contentView!.bounds.width - 155, 362)
+            tap(week, "week.destination", fallbackX: week.contentView!.bounds.width - 155, y: 399)
             precondition(model.weekSession.draft?.targetID == sample.life.id)
             center.removeObserver(probe)
             capture(week, name: "calendar-draft", temp: folder)
@@ -1035,9 +1267,9 @@ struct DesktopTests {
             let settings = app.windows.first { $0.title == "Notes & Week Settings" && $0.isVisible }!
             settle(1.0) // Wait for asynchronous background thumbnails.
             capture(settings, name: "en-appearance", temp: folder)
-            click(settings, 240, 21)
+            click(settings, 125, 21)
             capture(settings, name: "en-sources", temp: folder)
-            click(settings, 425, 21)
+            click(settings, 356, 21)
             capture(settings, name: "en-skins", temp: folder)
             model.handle(.library)
             settle()
@@ -1128,7 +1360,9 @@ struct DesktopTests {
             let settings = app.windows.first { $0.title == "便签与周历设置" && $0.isVisible }!
             settings.setContentSize(CGSize(width: 580, height: 700))
             settle()
-            click(settings, 360, SkinSurface.window.trim.top + 21)
+            let skinMenu = model.statusMenu()
+            skinMenu.performActionForItem(at: skinMenu.items.firstIndex { $0.representedObject as? String == "skinOptions" }!)
+            settle()
             capture(settings, name: "xmas-controls", temp: folder)
             // Exercise each icon and the shared reset control. The fixture
             // uses an isolated preferences domain and a synthetic audio clip.
