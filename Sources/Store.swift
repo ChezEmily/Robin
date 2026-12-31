@@ -3,6 +3,207 @@ import Foundation
 import Observation
 import os
 
+/// Weekdays use Calendar.Component.weekday. Until includes the whole local day.
+struct RepeatRule: Codable, Equatable {
+    enum Frequency: String, Codable, CaseIterable { case daily, weekly, monthly, yearly }
+    var frequency: Frequency
+    var interval: Int = 1
+    var weekdays: [Int] = []
+    var until: Date? = nil
+    var count: Int? = nil
+
+    func firstStart(onOrAfter start: Date, calendar: Calendar = Calendar(identifier: .gregorian)) -> Date? {
+        guard start.timeIntervalSinceReferenceDate.isFinite else { return nil }
+        guard frequency == .weekly, !weekdays.isEmpty else { return start }
+        let current = calendar.component(.weekday, from: start)
+        guard weekdays.allSatisfy({ (1...7).contains($0) }),
+              let offset = weekdays.map({ ($0 - current + 7) % 7 }).min() else { return nil }
+        return calendar.date(byAdding: .day, value: offset, to: start)
+    }
+
+    func isValid(for start: Date, calendar: Calendar = Calendar(identifier: .gregorian)) -> Bool {
+        guard (1...999).contains(interval), count == nil || until == nil,
+              count.map({ (2...730).contains($0) }) ?? true,
+              frequency == .weekly || weekdays.isEmpty,
+              Set(weekdays).count == weekdays.count,
+              let first = firstStart(onOrAfter: start, calendar: calendar) else { return false }
+        if let until {
+            return until.timeIntervalSinceReferenceDate.isFinite &&
+                   calendar.compare(until, to: first, toGranularity: .day) != .orderedAscending
+        }
+        return true
+    }
+
+    var summary: String {
+        let units: (String, String, String)
+        switch frequency {
+        case .daily: units = ("天", "day", "Daily")
+        case .weekly: units = ("周", "week", "Weekly")
+        case .monthly: units = ("月", "month", "Monthly")
+        case .yearly: units = ("年", "year", "Yearly")
+        }
+        var label = interval == 1 ? L("每" + units.0, units.2)
+            : L("每 \(interval) " + (frequency == .monthly ? "个月" : units.0), "Every \(interval) \(units.1)s")
+        if frequency == .weekly && !weekdays.isEmpty {
+            if interval == 1 && Set(weekdays) == Set(2...6) { label = L("每个工作日", "Weekdays") }
+            else {
+                let order = [2,3,4,5,6,7,1].filter(weekdays.contains)
+                let names = order.map { L(["日","一","二","三","四","五","六"][$0-1], ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][$0-1]) }
+                label += L(interval == 1 ? "" : " · 周", " · ") + names.joined(separator: L("、", ", "))
+            }
+        }
+        if let count { label += L(" · 共 \(count) 次", " · \(count) times") }
+        if let until {
+            let f = DateFormatter()
+            f.locale = AppLanguage.locale
+            f.calendar = Calendar(identifier: .gregorian)
+            f.setLocalizedDateFormatFromTemplate("yMMMd")
+            label += L(" · 至 ", " · Until ") + f.string(from: until)
+        }
+        return label
+    }
+}
+enum RepeatScope: String, Codable { case occurrence, future, series }
+struct RepeatInstance: Equatable, Codable {
+    let date: Date
+    let detached: Bool
+    let masterStart: Date?
+    let masterEnd: Date?
+    let masterTitle: String?
+    let masterAllDay: Bool?
+    let masterID: String?
+    let timeZone: String?
+}
+
+/// Keep the chosen lunar day independent of its Gregorian occurrence. A fallback
+/// to a regular month or to day 29 must not overwrite the user's original rule.
+struct LunarBirthday: Codable, Equatable {
+    var month: Int
+    var day: Int
+    var isLeapMonth: Bool
+
+    init(month: Int, day: Int, isLeapMonth: Bool = false) {
+        self.month = month
+        self.day = day
+        self.isLeapMonth = isLeapMonth
+    }
+
+    var isValid: Bool { (1...12).contains(month) && (1...30).contains(day) }
+
+    private static let months = ["正月","二月","三月","四月","五月","六月","七月","八月","九月","十月","冬月","腊月"]
+    private static let days = [
+        "初一","初二","初三","初四","初五","初六","初七","初八","初九","初十",
+        "十一","十二","十三","十四","十五","十六","十七","十八","十九","二十",
+        "廿一","廿二","廿三","廿四","廿五","廿六","廿七","廿八","廿九","三十"
+    ]
+    static func monthLabel(_ number: Int) -> String {
+        guard (1...months.count).contains(number) else { return "—" }
+        return L(months[number - 1], "Month \(number)")
+    }
+    static func dayLabel(_ number: Int) -> String {
+        guard (1...days.count).contains(number) else { return "—" }
+        return L(days[number - 1], "Day \(number)")
+    }
+    var label: String {
+        guard isValid else { return "—" }
+        let zh = (isLeapMonth ? "闰" : "") + Self.months[month - 1] + Self.days[day - 1]
+        return L(zh, (isLeapMonth ? "Lunar leap " : "Lunar ") + "\(month)/\(day)")
+    }
+
+    private static let china = TimeZone(identifier: "Asia/Shanghai")!
+    private static var chinese: Calendar {
+        var cal = Calendar(identifier: .chinese)
+        cal.timeZone = china
+        return cal
+    }
+    private static func civil(_ zone: TimeZone) -> Calendar {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = zone
+        return cal
+    }
+
+    // As in ChineseDay, a traveller should see the same lunar date for the
+    // same local Y/M/D. Never convert local midnight as an absolute instant.
+    private static func chinaNoon(_ date: Date, _ zone: TimeZone) -> Date? {
+        guard date.timeIntervalSinceReferenceDate.isFinite else { return nil }
+        var parts = civil(zone).dateComponents([.era, .year, .month, .day], from: date)
+        parts.hour = 12
+        return civil(china).date(from: parts)
+    }
+
+    // Near-midnight new moons can produce a day zero in Foundation
+    // (2057-09-28 and 2097-08-07 on macOS 26). Keep the same boundary as
+    // ChineseDay: between a 29 and a 1, the missing date is the previous 30.
+    private static func lunarParts(at noon: Date) -> DateComponents {
+        let lunar = chinese
+        let fields: Set<Calendar.Component> = [.month, .day, .isLeapMonth]
+        let parts = lunar.dateComponents(fields, from: noon)
+        if parts.day == 0,
+           let yesterday = civil(china).date(byAdding: .day, value: -1, to: noon) {
+            var previous = lunar.dateComponents(fields, from: yesterday)
+            if previous.day == 29 {
+                previous.day = 30
+                return previous
+            }
+        }
+        return parts
+    }
+
+    init(date: Date, timeZone: TimeZone = .current) {
+        guard let noon = Self.chinaNoon(date, timeZone) else {
+            self.init(month: 0, day: 0)
+            return
+        }
+        let parts = Self.lunarParts(at: noon)
+        self.init(month: parts.month ?? 0, day: parts.day ?? 0, isLeapMonth: parts.isLeapMonth == true)
+    }
+
+    /// Gregorian year of the Lunar New Year starting the requested lunar year.
+    static func year(of date: Date, timeZone: TimeZone = .current) -> Int {
+        guard let noon = chinaNoon(date, timeZone),
+              let start = chinese.dateInterval(of: .year, for: noon)?.start else { return 0 }
+        return civil(china).component(.year, from: start)
+    }
+
+    func occurrence(in year: Int, timeZone: TimeZone = .current) -> Date? {
+        guard isValid, (1...9998).contains(year) else { return nil }
+        let gregorian = Self.civil(Self.china)
+        let lunar = Self.chinese
+        // June belongs to the desired lunar year. Ask Foundation for both
+        // cycle and year rather than assuming a fixed 60-year era.
+        guard let anchor = gregorian.date(from: DateComponents(year: year, month: 6, day: 1, hour: 12)) else { return nil }
+        var parts = lunar.dateComponents([.era, .year], from: anchor)
+        parts.month = month
+        parts.day = 1
+        parts.hour = 12
+        func firstDay(leap: Bool) -> Date? {
+            parts.isLeapMonth = leap
+            // A nonexistent leap month can silently normalize into the next month.
+            guard let date = lunar.date(from: parts) else { return nil }
+            let actual = lunar.dateComponents([.month, .day, .isLeapMonth], from: date)
+            guard actual.month == month, actual.day == 1, actual.isLeapMonth == leap else { return nil }
+            return date
+        }
+        let leap = isLeapMonth ? firstDay(leap: true) : nil
+        guard let first = leap ?? firstDay(leap: false),
+              var date = gregorian.date(byAdding: .day, value: day - 1, to: first) else { return nil }
+        // Foundation can report an empty .day range for a valid lunar month
+        // (e.g. 2057-08). Inspect the day itself to catch a 29-day month.
+        if day == 30, Self.lunarParts(at: date).day != 30 {
+            guard let previous = gregorian.date(byAdding: .day, value: -1, to: date),
+                  lunar.component(.day, from: previous) == 29 else { return nil }
+            date = previous
+        }
+        let local = Self.civil(timeZone)
+        var civilDay = gregorian.dateComponents([.year, .month, .day], from: date)
+        civilDay.hour = 12
+        guard let noon = local.date(from: civilDay),
+              local.date(noon, matchesComponents: civilDay) else { return nil }
+        return local.startOfDay(for: noon)
+    }
+}
+
+/// Only the fields shown in the draft. No raw invitation or passcode field.
 enum ItemArea: String, Codable, CaseIterable, Sendable {
     case work = "工作", life = "生活"
 
@@ -120,6 +321,26 @@ struct MemoCalendarLink: Codable, Equatable {
     var lastEnd: Date
     var lastAllDay: Bool
     var lastSpecial: SpecialDay?
+    var lunarTimeZone: String? = nil
+    var correctedAllDay: Bool? = nil
+}
+
+extension MemoCalendarLink {
+    // All-day dates float with the calendar. Rebuild the civil day in the
+    // current zone before comparing it to an EventKit snapshot after travel.
+    var lunarInterval: DateInterval? {
+        var source = Calendar(identifier: .gregorian)
+        guard let lunarTimeZone, let zone = TimeZone(identifier: lunarTimeZone),
+              lastStart.timeIntervalSinceReferenceDate.isFinite, lastEnd.timeIntervalSinceReferenceDate.isFinite
+        else { return nil }
+        source.timeZone = zone
+        guard let original = source.dateInterval(of: .day, for: lastStart),
+              original.start == lastStart, original.end == lastEnd else { return nil }
+        let current = Calendar(identifier: .gregorian)
+        let parts = source.dateComponents([.year,.month,.day], from: lastStart)
+        guard let day = current.date(from: parts), current.date(day, matchesComponents: parts) else { return nil }
+        return current.dateInterval(of: .day, for: day)
+    }
 }
 
 struct DeadlineItem: Identifiable, Codable, Equatable {
@@ -136,7 +357,15 @@ struct DeadlineItem: Identifiable, Codable, Equatable {
     var source: String?
     // Only populated on imported occurrences, which never enter the saved document.
     var importedSeries: Bool?
+    var managedOccurrence: Bool?
     var allDay: Bool?
+    var repeatRule: RepeatRule?
+    var repeatInstance: RepeatInstance?
+    var isRepeatException: Bool { repeatInstance?.detached == true }
+    var deletionScope: RepeatScope?
+    var localSeriesTimeZone: String?
+    var localSeriesID: UUID?
+    var repeatExceptions: [LocalException]?
     // Both are absent from older files. Missing permission means local only.
     var meeting: MeetingDetails?
     var shareMeeting: Bool?
@@ -183,10 +412,15 @@ struct DeadlineItem: Identifiable, Codable, Equatable {
         return before == self
     }
     private var specialTimeZone: String?
+    var lunar: LunarBirthday?
+    var lunarLinks: [MemoCalendarLink]?
     var special: SpecialDay? {
         didSet {
-            if special == nil { specialTimeZone = nil }
-            else if specialTimeZone == nil { specialTimeZone = TimeZone.current.identifier }
+            if special == nil {
+                specialTimeZone = nil
+                lunar = nil
+                lunarLinks = nil
+            } else if specialTimeZone == nil { specialTimeZone = TimeZone.current.identifier }
         }
     }
     private var wantsSync: Bool?
@@ -243,11 +477,57 @@ struct DeadlineItem: Identifiable, Codable, Equatable {
         return c
     }
 
+    /// One floating all-day event per lunar year, starting no earlier than
+    /// the original civil date. Individual years can span 12 or 13 lunar months.
+    func lunarOccurrences(onOrAfter date: Date, count: Int) -> [DeadlineItem] {
+        guard let lunar, lunar.isValid, special != nil, !isExternal, count > 0,
+              date.timeIntervalSinceReferenceDate.isFinite, due.timeIntervalSinceReferenceDate.isFinite else { return [] }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        let start = specialCalendar.dateComponents([.year, .month, .day], from: due)
+        guard let first = calendar.date(from: start) else { return [] }
+        var lower = max(first, calendar.startOfDay(for: date))
+        var year = LunarBirthday.year(of: lower, timeZone: calendar.timeZone)
+        var result = [DeadlineItem]()
+        while result.count < count, let next = lunar.occurrence(in: year, timeZone: calendar.timeZone) {
+            year += 1
+            guard next >= lower, let day = calendar.dateInterval(of: .day, for: next) else { continue }
+            var projected = self
+            projected.due = day.start
+            projected.end = day.end
+            projected.allDay = true
+            result.append(projected)
+            lower = day.end
+        }
+        return result
+    }
+
     /// Project one local annual series into the visible date range. EventKit
     /// already supplies individual occurrences for events read from calendars.
     func occurrence(onOrAfter date: Date) -> DeadlineItem {
         guard special != nil, !isExternal, date.timeIntervalSinceReferenceDate.isFinite,
               due.timeIntervalSinceReferenceDate.isFinite else { return self }
+        if lunar != nil {
+            let civil = Calendar(identifier: .gregorian)
+            let lower = civil.startOfDay(for: date)
+            let today = civil.startOfDay(for: Date())
+            if lower < today, let links = lunarLinks, !links.isEmpty {
+                // Editing an annual rule does not rewrite previously published days.
+                for link in links {
+                    guard let interval = link.lunarInterval, interval.start >= lower,
+                          interval.end <= today, let kind = link.lastSpecial else { continue }
+                    var archived = self
+                    let prefix = "【\(kind.rawValue)】"
+                    if link.lastTitle.hasPrefix(prefix) { archived.title = String(link.lastTitle.dropFirst(prefix.count)) }
+                    archived.special = kind
+                    archived.due = interval.start
+                    archived.end = interval.end
+                    return archived
+                }
+                return lunarOccurrences(onOrAfter: today, count: 1).first ?? self
+            }
+            return lunarOccurrences(onOrAfter: date, count: 1).first ?? self
+        }
         let original = specialCalendar.dateComponents([.year, .month, .day], from: due)
         guard let first = original.year, let month = original.month, let day = original.day else { return self }
         var calendar = Calendar(identifier: .gregorian)
@@ -334,7 +614,7 @@ final class DeadlineStore {
         } catch {
             throw Failure(L("无法解析截止事项，已保留原文件。请检查文件和同目录下的备份。", "Could not read the data format. The original file is unchanged. Check it and the backup in the same folder.") + "\n\(fileURL.path)")
         }
-        guard document.version == 1 else {
+        guard (1...2).contains(document.version) else {
             throw Failure(L("无法打开此版本的数据，请使用兼容版本的应用。", "Open this data file with a compatible version of Robin.") + "\n\(fileURL.path)")
         }
         try Self.checkIDs(document.items)
@@ -342,7 +622,7 @@ final class DeadlineStore {
         snapshot = data
     }
 
-    private static func checkIDs(_ items: [DeadlineItem]) throws {
+    static func checkIDs(_ items: [DeadlineItem]) throws {
         guard !items.contains(where: { $0.isExternal }) else {
             throw Failure(L("日历同步内容不能写入本地清单。", "Imported calendar events cannot be saved to the local list."))
         }
@@ -353,6 +633,21 @@ final class DeadlineStore {
             }
             if let end = item.end, end <= item.due {
                 throw Failure(L("行程结束时间须晚于开始时间。", "The end time must be after the start time."))
+            }
+            if let lunar = item.lunar, !lunar.isValid || item.special == nil {
+                throw Failure(L("请核对生日或纪念日的农历日期。", "Check the lunar birthday or anniversary date."))
+            }
+            if let links = item.lunarLinks, !links.isEmpty {
+                guard item.lunar != nil, let first = item.calendarLink, links.first == first,
+                      !first.calendarID.isEmpty, Set(links.map(\.eventID)).count == links.count,
+                      links.allSatisfy({ $0.calendarID == first.calendarID && !$0.eventID.isEmpty }) else {
+                    throw Failure(L("请核对农历系列关联的日历事件。", "Check the calendar events linked to this lunar series."))
+                }
+            }
+            guard item.repeatInstance == nil, item.localSeriesID == nil, item.deletionScope == nil, item.managedOccurrence == nil,
+                  (item.repeatRule == nil && item.repeatExceptions == nil) ||
+                  (item.repeatRule != nil && item.special == nil && LocalSeries.valid(item)) else {
+                throw Failure(L("重复日程或例外记录无效。原数据已保留。", "Invalid series or exception. Your original data is unchanged."))
             }
             if item.special != nil {
                 guard item.allDay == true,
@@ -394,7 +689,7 @@ final class DeadlineStore {
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         let data: Data
         do {
-            data = try encoder.encode(Document(version: 1, items: items))
+            data = try encoder.encode(Document(version: items.contains { $0.repeatRule != nil || $0.lunar != nil } ? 2 : 1, items: items))
         } catch {
             throw Failure(L("无法保存截止事项，请检查日期和时间。", "Could not save your items. Check the dates and times."))
         }

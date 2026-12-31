@@ -61,6 +61,7 @@ struct WeekInspector: View {
     @State private var deleting: DeadlineItem?
     @State private var input = ""
     @State private var processed: String?
+    @State private var recognizedRule: RepeatRule?
     @State private var warnings: [String] = []
     @State private var acknowledged = false
     @State private var meetingExpanded = false
@@ -213,11 +214,14 @@ struct WeekInspector: View {
             } else if value.isEmpty { collapseOriginal = false }
             if value.isEmpty {
                 if processed != nil {
+                    let manual = form.times.repeatRule != recognizedRule ? form.times.repeatRule : nil
                     form.times = initial.times
+                    if let manual { form.times.selectRepeat(manual) }
                     form.details = MeetingDetails()
                     meetingExpanded = false
                 }
                 processed = nil
+                recognizedRule = nil
                 warnings = []
                 form.name = ""
             } else if processed == nil && !QuickEntry.shouldRecognize(value) {
@@ -239,7 +243,7 @@ struct WeekInspector: View {
             Button(L("取消", "Cancel"), role: .cancel) {}
             Button(L("粘贴并识别", "Paste & Extract")) { pasteNotice() }
         } message: {
-            Text(L("当前草稿的标题、时间和会议信息会被替换。", "This will replace the title, time, and meeting details in your draft."))
+            Text(L("当前草稿的标题、时间、重复设置和会议信息会被替换。", "This will replace the title, time, repeat settings and meeting details in your draft."))
         }
         .confirmDeletion($deleting, access: access, perform: onDelete)
         .background {
@@ -319,6 +323,13 @@ struct WeekInspector: View {
                     }
                 }
             }
+            if original.isRepeatException {
+                Label(L("重复日程的单次例外", "Exception to a repeating event"), systemImage: "repeat.1")
+            } else if let rule = original.repeatRule {
+                Label(rule.summary, systemImage: "repeat")
+            } else if original.importedSeries == true {
+                Label(L("重复日程", "Repeating event"), systemImage: "repeat")
+            }
         }.fixedSize(horizontal: false, vertical: true)
     }
 
@@ -331,12 +342,20 @@ struct WeekInspector: View {
         }
         input = source
         collapseOriginal = source.contains(where: \.isNewline)
-        recognize(source)
+        recognize(source, replacing: true)
     }
 
-    private func recognize(_ source: String) {
+    private func recognize(_ source: String, replacing: Bool = false) {
         let proposal = QuickEntry.parse(source, selected: request.start, now: Date(), calendar: FormDates.calendar)
-        let item = proposal.item
+        var item = proposal.item
+        // Keep the user's choice, including "None", when retyping a title
+        // or time. A new repeat phrase or confirmed paste replaces that choice.
+        if !replacing, item.special == nil, form.times.kind.special == nil,
+           item.repeatRule == recognizedRule, form.times.repeatRule != recognizedRule,
+           item.repeatRule != nil || source.range(of: RepeatPhrase.hint, options: .regularExpression) == nil {
+            item.repeatRule = form.times.repeatRule
+        }
+        recognizedRule = proposal.item.repeatRule
         processed = source
         form.name = item.title
         form.times = EditorTimes(item: item)
@@ -345,7 +364,7 @@ struct WeekInspector: View {
         warnings = proposal.warnings
         acknowledged = false
         pasteIssue = nil
-        if proposal.reveal { onReveal(item.due) }
+        if proposal.reveal { onReveal(form.times.due) }
     }
 
     @ViewBuilder private var inputBox: some View {
@@ -369,6 +388,30 @@ struct WeekInspector: View {
         }
     }
 
+    // Offer editable examples in the same space as the extract button.
+    // Once the draft changes, never replace manual input with a sample.
+    private var examples: some View {
+        let texts = [
+            L("每周三下午两点到四点开组会，共8次", "Every Wednesday 2–4 PM Team meeting for 8 weeks"),
+            L("每周五下午五点交周报", "Every Friday 5 PM submit report"),
+            L("农历八月十五妈妈生日", "Lunar 8/15 Mom’s birthday")
+        ]
+        return Menu {
+            ForEach(texts, id: \.self) { text in
+                Button {
+                    input = text
+                    recognize(text)
+                    titleFocused = true
+                } label: { Text(verbatim: text) }
+            }
+        } label: {
+            Label(L("示例", "Examples"), systemImage: "sparkles").font(.caption)
+                .foregroundStyle(WeekInk.blue).padding(.horizontal, 5).frame(height: 26)
+                .background(WeekInk.blue.opacity(0.11), in: RoundedRectangle(cornerRadius: 6))
+        }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+            .help(L("选择一句示例，可以修改后再保存。", "Choose an example to edit before saving."))
+    }
+
     private var sourceEditor: some View {
         HStack(spacing: 4) {
             ZStack(alignment: .leading) {
@@ -380,15 +423,19 @@ struct WeekInspector: View {
                     .focused($titleFocused).accessibilityLabel(L("一句话新建或粘贴通知", "Type a quick entry or paste a notice"))
                     .frame(height: input.contains(where: \.isNewline) ? 49 : processed != nil ? 34 : 21)
             }
-            let canFold = processed == input && input.contains(where: \.isNewline)
-            Button {
-                if canFold { collapseOriginal = true } else { recognize(input) }
-            } label: {
-                Label(canFold ? L("收起", "Collapse") : L("识别", "Extract"), systemImage: canFold ? "chevron.up" : "sparkles").font(.caption).fixedSize()
-                    .foregroundStyle(WeekInk.blue).padding(.horizontal, 5).frame(height: 26)
-                    .background(WeekInk.blue.opacity(0.11), in: RoundedRectangle(cornerRadius: 6))
-            }.buttonStyle(.plain).disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                .help(canFold ? L("收起通知原文", "Hide original notice") : L("按原文重新提取标题、时间和地点，例如「明天下午两点到四点开组会」", "Extract the title, time, and location. Try “Tomorrow 14:00–15:00 Team meeting”."))
+            if !dirty {
+                examples
+            } else {
+                let canFold = processed == input && input.contains(where: \.isNewline)
+                Button {
+                    if canFold { collapseOriginal = true } else { recognize(input) }
+                } label: {
+                    Label(canFold ? L("收起", "Collapse") : L("识别", "Extract"), systemImage: canFold ? "chevron.up" : "sparkles").font(.caption).fixedSize()
+                        .foregroundStyle(WeekInk.blue).padding(.horizontal, 5).frame(height: 26)
+                        .background(WeekInk.blue.opacity(0.11), in: RoundedRectangle(cornerRadius: 6))
+                }.buttonStyle(.plain).disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .help(canFold ? L("收起通知原文", "Hide original notice") : L("识别时间、重复规则和会议信息", "Extract dates, repeat rules and meeting details"))
+            }
         }
         .padding(.horizontal, 7).padding(.vertical, 7).frame(minHeight: 41)
         .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
@@ -456,15 +503,34 @@ struct WeekInspector: View {
                 Spacer()
                 if form.times.isPlan { Toggle(L("全天", "All day"), isOn: $form.times.allDay).toggleStyle(.checkbox) }
             }
-            InspectorDate(label: form.times.kind.special != nil ? L("日期", "Date") : form.times.isPlan ? L("开始", "Start") : L("截止", "Due"),
-                          value: Binding(get: { form.times.start }, set: { form.times.moveStart(to: $0) }),
-                          dayOnly: form.times.dayOnly)
+            if form.times.kind.special != nil {
+                AnnualDateFields(times: $form.times, draft: draft, linked: original.linked,
+                                 writingToCalendar: !isLocal && destinationAvailable)
+                    .onChange(of: form.times.lunar) { _, lunar in
+                        if lunar != nil && form.times.valid && request.item == nil {
+                            onReveal(draft.occurrence(onOrAfter: Date()).due)
+                        }
+                    }
+            }
+            if form.times.lunar == nil {
+                InspectorDate(label: form.times.kind.special != nil ? L("日期", "Date") : form.times.isPlan ? L("开始", "Start") : L("截止", "Due"),
+                              value: Binding(get: { form.times.start }, set: { form.times.moveStart(to: $0) }),
+                              dayOnly: form.times.dayOnly)
+            }
             if form.times.isPlan {
                 InspectorDate(label: L("结束", "End"), value: $form.times.end, dayOnly: form.times.dayOnly)
             }
             if let note = form.timeNote {
                 Text(note).font(.callout).foregroundStyle(form.times.valid ? WeekInk.soft : WeekInk.orange)
                     .fixedSize(horizontal: false, vertical: true)
+            }
+            if form.times.kind.special == nil {
+                RepeatFields(times: $form.times)
+                    .onChange(of: form.times.due) { previous, current in
+                        if form.times.repeatRule != nil, !FormDates.calendar.isDate(previous, inSameDayAs: current) {
+                            onReveal(current)
+                        }
+                    }
             }
         }
     }
@@ -555,7 +621,7 @@ struct WeekInspector: View {
                 destinationPicker
             }
             if isLocal {
-                LocalStorageNotice()
+                LocalStorageNotice(detail: form.times.repeatHint(original: original, local: true))
             } else if request.item == nil {
                 Label { Text(verbatim: destinationName) } icon: {
                     Image(systemName: destinationAvailable ? "calendar" : "exclamationmark.triangle")
@@ -594,6 +660,8 @@ struct WeekInspector: View {
 
     private var syncNote: String {
         if let issue = original.syncIssue { return CalendarWriteError.localizedIssue(issue) }
+        if form.times.lunar != nil { return AnnualDateFields.syncHint(linked: original.linked) }
+        if let hint = form.times.repeatHint(original: original, local: false) { return hint }
         if form.times.kind == .deadline { return L("日历会从截止时刻起标记 1 分钟。", "A one-minute marker will appear at the deadline.") }
         if request.item != nil { return L("保存后更新原日历中的事件。", "Saving updates the event in its original calendar.") }
         if form.times.kind.special != nil { return L("按公历每年重复，首次同步从下次日期开始。", "Repeats yearly on the Gregorian calendar. Sync starts with the next occurrence.") }
@@ -602,7 +670,12 @@ struct WeekInspector: View {
 
     private var actions: some View {
         HStack(spacing: 12) {
-            if !original.isExternal && canDelete {
+            if canDelete && original.repeatInstance != nil {
+                Button { onDelete(original) } label: {
+                    Image(systemName: "trash").foregroundStyle(WeekInk.red).frame(width: 26, height: 28)
+                }.buttonStyle(.plain).disabled(dirty)
+                    .help(original.deleteLabel).accessibilityLabel(original.deleteLabel)
+            } else if !original.isExternal && canDelete {
                 Button { deleting = original } label: {
                     Image(systemName: "trash").foregroundStyle(WeekInk.red).frame(width: 26, height: 28)
                 }.buttonStyle(.plain).help(original.deleteLabel).accessibilityLabel(original.deleteLabel)
@@ -611,6 +684,8 @@ struct WeekInspector: View {
                 Text(L("正在识别…", "Extracting…")).foregroundStyle(WeekInk.soft).font(.caption)
             } else if !warnings.isEmpty && !acknowledged {
                 Text(L("待核对", "Review")).foregroundStyle(WeekInk.orange).font(.caption)
+            } else if !readOnly, form.times.repeatIssue != nil {
+                Text(L("请检查重复设置", "Check repeat settings")).foregroundStyle(WeekInk.orange).font(.caption)
             } else if !readOnly, !draft.title.isEmpty, !canSave, !form.times.valid || !destinationAvailable {
                 Text(!form.times.valid ? L("请检查时间", "Check time") : L("请检查日历", "Check calendar"))
                     .foregroundStyle(WeekInk.orange).font(.caption)
@@ -632,7 +707,7 @@ struct WeekInspector: View {
                         .frame(width: 84, height: 31)
                         .background(WeekInk.blue, in: RoundedRectangle(cornerRadius: 8))
                 }
-                .buttonStyle(.plain).disabled(!canSave)
+                .buttonStyle(.plain).disabled(!canSave).accessibilityIdentifier("week.save")
             }
         }.padding(.horizontal, 18).frame(height: 62)
     }
@@ -701,6 +776,7 @@ private struct InspectorForm {
 
     var kinds: [EntryKind] {
         let available: [EntryKind] = [.plan, .deadline, .birthday, .anniversary]
+        if original.repeatInstance != nil { return [.plan, .deadline] }
         return available.filter { !original.linked || ($0.special == nil) == (original.special == nil) }
     }
 
@@ -710,6 +786,8 @@ private struct InspectorForm {
         value.source = nil
         value.title = name.trimmingCharacters(in: .whitespacesAndNewlines)
         value.special = times.kind.special
+        value.lunar = times.lunar
+        value.repeatRule = times.repeatRule
         value.manualArea = times.kind.special == nil ? area : nil
         value.due = times.due
         value.end = times.kind == .deadline ? nil : times.finish
@@ -727,6 +805,8 @@ private struct InspectorForm {
     }
 
     var timeNote: String? {
+        if times.lunar != nil { return nil }
+        if let issue = times.repeatIssue { return issue }
         if !times.valid { return times.dayOnly ? L("结束日期不能早于开始日期", "The end date can’t be before the start date.") : L("结束时间必须晚于开始时间", "The end time must be after the start time.") }
         if times.kind.special != nil {
             let parts = FormDates.calendar.dateComponents([.month, .day], from: times.due)

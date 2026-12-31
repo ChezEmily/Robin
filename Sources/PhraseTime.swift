@@ -11,6 +11,35 @@ struct PhraseTime {
     var remainder: String
     var warnings: [String] = []
     var needsConfirmation: Bool { !warnings.isEmpty }
+    private(set) var durationMinutes: Int?
+    private(set) var needsDateConfirmation = false
+    static let repeatReview = "未应用重复规则，请核对首次日期、重复频率和结束条件。"
+
+    // Keep lunar tokens out of the Gregorian parser, even when a date
+    // is incomplete or the surrounding text is a meeting notice.
+    private static let lunarPrefix = #"(?:农历|農曆|阴历|陰曆|(?i:\blunar\b(?=\s*(?:leap\b|[0-9０-９]))))"#
+    private static let lunarStart = #"(?:[正冬腊臘]月|[闰閏](?=[正冬腊臘一二三四五六七八九十0-9月])|(?<![一二三四五六七八九十0-9])[一二三四五六七八九十0-9]{1,2}月(?:初[一二三四五六七八九十]|廿|卅))"#
+    static var lunarHint: String { #"\#(lunarPrefix)|\#(lunarStart)"# }
+
+    /// Read the original month, day and leap preference without normalizing
+    /// a thirtieth day or a leap month to this year's actual calendar.
+    static func lunarFields(in text: String) -> (month: Int, day: Int, leap: Bool, remainder: String)? {
+        var s = text.folding(options: .widthInsensitive, locale: Locale(identifier: "zh_CN"))
+        let prefix = #"(?:\#(lunarPrefix)\s*|(?=\#(lunarStart)))"#
+        let month = #"(正|冬|腊|臘|[0-9]{1,2}|十[一二]?|[一二三四五六七八九])"#
+        let day = #"(初?(?:[一二三四五六七八九]|十)|十[一二三四五六七八九]|(?:二十|廿)[一二三四五六七八九]?|三十|卅|[0-9]{1,2})"#
+        let pattern = #"(?i)\#(prefix)(闰|閏|leap\b)?\s*\#(month)\s*[月/.]\s*\#(day)(?![0-9初廿卅一二三四五六七八九十])(?:日|号|號)?"#
+        let tokens = matches(pattern, s)
+        guard tokens.count == 1, let date = tokens.first else { return nil }
+        remove(tokens, from: &s)
+        // A second partial date must not become part of a person's name.
+        let extraDate = #"\#(lunarHint)|[公阳陽][历曆]|[0-9一二三四五六七八九十]\s*(?:[年月日号]|[/.]\s*[0-9])|初[一二三四五六七八九十]|廿|卅|[和及或、/至到-]\s*[0-9一二三四五六七八九十]"#
+        guard matches(extraDate, s).isEmpty else { return nil }
+        let m = ["正": 1, "冬": 11, "腊": 12, "臘": 12][date[2]] ?? number(date[2])
+        let d = date[3].replacingOccurrences(of: "初", with: "")
+            .replacingOccurrences(of: "廿", with: "二十").replacingOccurrences(of: "卅", with: "三十")
+        return (m, number(d), !date[1].isEmpty, s)
+    }
 
     static func parse(_ text: String, now: Date, calendar: Calendar) -> Self {
         var cal = Calendar(identifier: .gregorian)
@@ -22,12 +51,12 @@ struct PhraseTime {
             return result
         }
         var s = text.folding(options: .widthInsensitive, locale: Locale(identifier: "zh_CN"))
-        if !matches(#"农历|農曆|阴历|陰曆|正月|腊月|闰月"#, s).isEmpty {
-            result.warnings.append("这是农历日期，请换算为公历后再填写。")
+        if !matches(lunarHint, s).isEmpty {
+            result.warnings.append("请核对农历月日，每次只填写一个日期。")
             return result
         }
         if !matches(#"(?:每|隔)(?:个|两|一)?(?:周|星期|礼拜|月|日|天)|每逢|工作日|双周|单周|(?i:\b(?:weekly|monthly|daily|every(?:\s+other)?\s+(?:week|month|day|monday|tuesday|wednesday|thursday|friday|saturday|sunday))\b)"#, s).isEmpty {
-            result.warnings.append("识别到重复安排，只能预览单次，请确认具体日期。")
+            result.warnings.append(Self.repeatReview)
         }
         if !matches(#"周末|月底|月末|月初|下旬|上旬|中旬|下个?月(?![0-9零一二三四五六七八九十])"#, s).isEmpty {
             result.warnings.append("日期范围不明确，请指定哪一天。")
@@ -62,6 +91,7 @@ struct PhraseTime {
             }
         }
         let duration = result.takeDuration(&s)
+        result.durationMinutes = duration
         for (word, date) in [("今", "今天"), ("明", "明天"), ("后", "后天")] {
             s = s.replacingOccurrences(of: word + "早", with: date + "上午")
                 .replacingOccurrences(of: word + "晚", with: date + "晚上")
@@ -80,6 +110,7 @@ struct PhraseTime {
             result.warnings.append("通知时区与本地时间不同或不明确，请换算后填写。")
             wrongZone = true
         }
+        result.needsDateConfirmation = result.needsConfirmation
         result.takeTime(&s, day: base, cal: cal, duration: duration)
         if result.start == nil, result.day != nil, !matches(#"(?:周[一二三四五六日天]|[日号天])\s*(?:以|之)?前(?!往|去)"#, text).isEmpty {
             result.warnings.append("请确认截止日是否包含当天，并补充截止时刻。")
@@ -98,12 +129,14 @@ struct PhraseTime {
     private static let period = #"(?:凌晨|清晨|早上|上午|中午|下午|傍晚|晚上|今晚|晚间|早|晚)"#
     private static let separator = #"(?:至|到|[-~～—–－→]+|(?i:\bto\b))"#
 
-    private struct Match {
+    // Shared with the recurrence extractor. Keep all ranges in UTF-16 so
+    // replacing date tokens also works after an emoji or an accented title.
+    struct Match {
         let range: NSRange
         let groups: [String]
         subscript(_ i: Int) -> String { groups[i] }
     }
-    private static func matches(_ expression: String, _ text: String) -> [Match] {
+    static func matches(_ expression: String, _ text: String) -> [Match] {
         let s = text as NSString
         let regex = try! NSRegularExpression(pattern: expression)
         return regex.matches(in: text, range: NSRange(location: 0, length: s.length)).map { match in
@@ -113,13 +146,13 @@ struct PhraseTime {
             })
         }
     }
-    private static func remove(_ matches: [Match], from text: inout String) {
+    static func remove(_ matches: [Match], from text: inout String) {
         for m in matches.reversed() { text = (text as NSString).replacingCharacters(in: m.range, with: " ") }
     }
     private static func replace(_ pattern: String, in s: inout String, with value: String = " ") {
         s = s.replacingOccurrences(of: pattern, with: value, options: .regularExpression)
     }
-    private static func number(_ raw: String) -> Int {
+    static func number(_ raw: String) -> Int {
         if raw.isEmpty { return 0 }
         if let value = Int(raw) { return value }
         let s = raw.replacingOccurrences(of: "两", with: "二").replacingOccurrences(of: "〇", with: "零")
@@ -219,7 +252,7 @@ struct PhraseTime {
         let p = Self.period, d = Self.digits, sep = Self.separator
         // Supply the omitted unit in forms like 下午2-4 and 7到9点.
         Self.replace(#"(\#(p))\s*(\#(d))\s*\#(sep)\s*(\#(d))(?![0-9:点时])"#, in: &s, with: "$1$2点到$3点")
-        Self.replace(#"(?<![0-9:])(\#(d))\s*\#(sep)\s*(\#(d))(?=点|时|:|\s*(?i:AM|PM)\b)"#, in: &s, with: "$1点到$2")
+        Self.replace(#"(?<![0-9:])(\#(d))\s*\#(sep)\s*(\#(d))(?=\s*(?:点|时|:|(?i:AM|PM)\b))"#, in: &s, with: "$1点到$2")
         let pattern = #"(?<![0-9:])(?i:\b(?:at|from)\s+)?(\#(p))?\s*(\#(d))\s*(?::\s*([0-9]{1,2})(?::[0-9]{2})?(?![0-9])|(?:点钟?|时(?!间))(半|一刻|三刻|\#(d)分?)?|(?=(?i:AM|PM)\b))\s*((?i:AM|PM)\b)?"#
         let times = Self.matches(pattern, s)
         if times.count > 2 {

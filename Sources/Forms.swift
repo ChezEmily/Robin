@@ -31,11 +31,14 @@ extension DeadlineItem {
     }
 
     var deleteLabel: String {
+        if repeatInstance != nil { return L("选择要删除的重复日程", "Choose which occurrences to delete") }
+        if lunar != nil { return L("删除整组农历日期", "Delete all linked lunar dates") }
         if special != nil || calendarLink?.lastSpecial != nil { return L("删除整个年度系列", "Delete the entire yearly series") }
         return linked ? L("同时从本机和原日历删除", "Delete from This Mac and the Original Calendar") : L("删除本机事项", "Delete from This Mac")
     }
 
     var deleteQuestion: String {
+        if lunar != nil { return L("删除整组农历日期？", "Delete all linked lunar dates?") }
         if special != nil || calendarLink?.lastSpecial != nil { return L("删除整个年度系列？", "Delete the entire yearly series?") }
         return linked ? L("同时从本机和原日历删除？", "Delete from this Mac and the original calendar?") : L("删除本机事项？", "Delete from this Mac?")
     }
@@ -56,6 +59,10 @@ extension DeadlineItem {
         let source = L("原日历", "the original calendar") + (label.map {
             L("「\(name($0))」", " “\(name($0))”")
         } ?? "")
+        if let lunar {
+            return L("将删除本机的「\(name(title))」（农历\(lunar.label)），以及知更在\(source)中为它写入的所有关联日期，包括过去的日期。",
+                     "This deletes “\(name(title))” (\(lunar.label)) from this Mac and all dates Robin linked to it in \(source), including past dates.")
+        }
         let scope = link.lastSpecial.map { "的整个\($0.displayName)系列" } ?? ""
         let subject = link.lastSpecial.map { "the entire \($0.displayName.lowercased()) series for “\(name(title))”" }
             ?? "“\(name(title))”"
@@ -75,10 +82,12 @@ extension DeadlineItem {
 }
 
 struct LocalStorageNotice: View {
+    var detail: String? = nil
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Label(L("仅存本机", "On This Mac"), systemImage: "internaldrive").fontWeight(.medium)
-            Text(L("保存在这台 Mac 的知更中，不会同步到其他设备。", "Saved in Robin on this Mac. Changes won’t sync to other devices."))
+            Text(detail ?? L("保存在这台 Mac 的知更中，不会同步到其他设备。", "Saved in Robin on this Mac. Changes won’t sync to other devices."))
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -154,7 +163,19 @@ enum FormDates {
     }
 
     static func stamp(_ item: DeadlineItem) -> String {
+        let stamp = dateStamp(item)
+        if item.isRepeatException { return stamp + L("  ·  仅此次", "  ·  Exception") }
+        if let repeatRule = item.repeatRule { return stamp + "  ·  " + repeatRule.summary }
+        return stamp
+    }
+
+    private static func dateStamp(_ item: DeadlineItem) -> String {
         if let special = item.special, !item.isExternal {
+            if let lunar = item.lunar {
+                let next = date.string(from: item.occurrence(onOrAfter: Date()).due)
+                return L("\(special.displayName)  ·  农历\(lunar.label)  ·  下次 \(next)",
+                         "\(special.displayName)  ·  \(lunar.label)  ·  Next \(next)")
+            }
             let cal = item.specialCalendar
             let month = cal.component(.month, from: item.due)
             let day = cal.component(.day, from: item.due)
@@ -232,38 +253,105 @@ enum EntryKind: String, CaseIterable {
 
 /// Editor dates are inclusive in the all-day picker. Translate only at the model boundary.
 struct EditorTimes {
-    var kind: EntryKind
+    var kind: EntryKind {
+        didSet {
+            if oldValue.special != nil && kind.special == nil && repeatRule != nil { alignToRepeatDay() }
+        }
+    }
     var allDay: Bool
     var start: Date
     var end: Date
+    private var chosenRule: RepeatRule?
+    let existingRule: RepeatRule?
+    let instance: RepeatInstance?
+    let repeatException: Bool
+    var repeatRule: RepeatRule? { kind.special == nil ? chosenRule : nil }
+    // Keep the Gregorian picker intact when switching calendars. The user's
+    // leap-month or day-30 choice must survive a fallback date in this year.
+    private var lunarChoice: LunarBirthday?
+    private var lunarAnchor: Date?
+    private var usesLunar = false
+    var lunar: LunarBirthday? { kind.special != nil && usesLunar ? lunarChoice : nil }
 
     init(item: DeadlineItem) {
+        existingRule = item.repeatInstance != nil || item.linked ? item.repeatRule : nil
+        instance = item.repeatInstance
+        repeatException = item.isRepeatException
+        chosenRule = item.repeatRule
         if let special = item.special {
             kind = special == .birthday ? .birthday : .anniversary
             let civilDate = item.specialCalendar.dateComponents([.year, .month, .day], from: item.due)
             start = FormDates.calendar.date(from: civilDate) ?? item.due
             allDay = true
             end = start
+            if let rule = item.lunar {
+                lunarChoice = rule
+                lunarAnchor = start
+                usesLunar = true
+            }
         } else {
             kind = item.isPlan ? .plan : .deadline
             allDay = item.allDay == true && item.isPlan
             start = FormDates.minute(item.due)
             let finish = item.end ?? start.addingTimeInterval(3600)
             end = allDay ? finish.addingTimeInterval(-1) : FormDates.minute(finish)
+            if repeatRule != nil { alignToRepeatDay() }
         }
     }
 
     var isPlan: Bool { kind == .plan }
     var dayOnly: Bool { kind.special != nil || (isPlan && allDay) }
-    var due: Date { dayOnly ? FormDates.calendar.startOfDay(for: start) : FormDates.minute(start) }
+    var due: Date {
+        if lunar != nil, let lunarAnchor { return lunarAnchor }
+        return dayOnly ? FormDates.calendar.startOfDay(for: start) : FormDates.minute(start)
+    }
     var finish: Date {
         guard dayOnly else { return FormDates.minute(end) }
-        return FormDates.calendar.dateInterval(of: .day, for: kind.special == nil ? end : start)?.end ?? end
+        return FormDates.calendar.dateInterval(of: .day, for: kind.special == nil ? end : due)?.end ?? end
     }
-    var valid: Bool { kind == .deadline || finish > due }
+    var valid: Bool {
+        (lunar == nil || lunarAnchor != nil) && (kind == .deadline || finish > due) && repeatIssue == nil
+    }
 
-    mutating func moveStart(to newStart: Date) {
+    // Moving one existing instance must not snap it back to the series weekday.
+    // Align only a new or explicitly changed recurrence, keeping its duration.
+    private func firstStart(from date: Date) -> Date? {
+        guard let rule = repeatRule, rule != existingRule, !repeatException else { return date }
+        return rule.firstStart(onOrAfter: date, calendar: FormDates.calendar)
+    }
+
+    var repeatIssue: String? {
+        guard let rule = repeatRule, rule != existingRule, !repeatException else { return nil }
+        guard let first = firstStart(from: due), FormDates.calendar.isDate(first, inSameDayAs: due),
+              rule.isValid(for: due, calendar: FormDates.calendar) else {
+            return L("请核对重复日期和结束条件。", "Check the repeat dates and end conditions.")
+        }
+        return nil
+    }
+
+    mutating func selectRepeat(_ value: RepeatRule?) {
+        guard !repeatException else { return }
+        chosenRule = value
+        alignToRepeatDay()
+    }
+
+    private mutating func alignToRepeatDay() {
+        if let first = firstStart(from: start), first != start { moveStart(to: first) }
+    }
+
+    mutating func selectLunar(_ enabled: Bool) {
+        usesLunar = enabled
+        if enabled && lunarChoice == nil { changeLunarDate(LunarBirthday(date: start)) }
+    }
+
+    mutating func changeLunarDate(_ rule: LunarBirthday) {
+        lunarChoice = rule
+        lunarAnchor = rule.occurrence(in: LunarBirthday.year(of: start))
+    }
+
+    mutating func moveStart(to proposedStart: Date) {
         let c = FormDates.calendar
+        let newStart = firstStart(from: proposedStart) ?? proposedStart
         if dayOnly {
             let offset = c.dateComponents([.day], from: c.startOfDay(for: start),
                                           to: c.startOfDay(for: newStart)).day ?? 0
@@ -273,6 +361,102 @@ struct EditorTimes {
             end = newStart.addingTimeInterval(duration > 0 ? duration : 3600)
         }
         start = newStart
+        if usesLunar {
+            if let rule = lunarChoice { changeLunarDate(rule) }
+        } else {
+            lunarChoice = nil
+            lunarAnchor = nil
+        }
+    }
+}
+
+/// Both editors use the same calendar switch, lunar rule and Gregorian preview.
+struct AnnualDateFields: View {
+    @Binding var times: EditorTimes
+    let draft: DeadlineItem
+    let linked: Bool
+    let writingToCalendar: Bool
+
+    static func syncHint(linked: Bool) -> String {
+        linked
+            ? L("只更新今天和以后的农历日期，已过去的日历记录不变。",
+                "Only today’s and future dates will change. Past events stay as saved.")
+            : L("将接下来 \(LunarBatch.horizon) 次日期分别写为全天日程，知更会逐年补充。",
+                "Robin adds the next \(LunarBatch.horizon) dates as separate all-day events and adds more each year.")
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Picker(L("历法", "Calendar system"), selection: Binding(
+                    get: { times.lunar != nil },
+                    set: { if !linked { times.selectLunar($0) } }
+                )) {
+                    Text(L("公历", "Gregorian")).tag(false)
+                    Text(L("农历", "Lunar")).tag(true)
+                }
+                .labelsHidden().pickerStyle(.segmented).disabled(linked)
+                .accessibilityIdentifier("annual.calendar")
+                if linked {
+                    Label(L("换历法请另建", "Create a new item to switch"), systemImage: "lock")
+                        .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                        .help(L("已同步的系列不能切换历法。请另建生日或纪念日。",
+                                "To change calendars for a linked series, create a new birthday or anniversary."))
+                }
+            }
+            if let rule = times.lunar {
+                lunarFields(Binding(get: { times.lunar ?? rule }, set: { times.changeLunarDate($0) }))
+                if times.valid {
+                    let next = FormDates.date.string(from: draft.occurrence(onOrAfter: Date()).due)
+                    Label(L("下次公历  \(next)", "Next  \(next)"), systemImage: "calendar")
+                        .font(.callout.weight(.medium))
+                        .lineLimit(1).minimumScaleFactor(0.85)
+                    if writingToCalendar {
+                        let future = draft.lunarOccurrences(onOrAfter: Date(), count: LunarBatch.horizon)
+                        DisclosureGroup(L("将写入的日期（共 \(future.count) 次）", "Dates to save (\(future.count))")) {
+                            VStack(alignment: .leading, spacing: 5) {
+                                ForEach(future.indices, id: \.self) { index in
+                                    Text(FormDates.date.string(from: future[index].due))
+                                        .monospacedDigit().frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                            }.padding(.top, 4)
+                        }.font(.callout).accessibilityIdentifier("annual.preview")
+                    }
+                    if rule.isLeapMonth || rule.day == 30 {
+                        Text(fallbackNote(rule)).font(.caption).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                } else {
+                    Text(L("请核对农历日期。", "Check the lunar date.")).font(.callout).foregroundStyle(.orange)
+                }
+            }
+        }
+    }
+
+    private func lunarFields(_ choice: Binding<LunarBirthday>) -> some View {
+        HStack(spacing: 8) {
+            Picker(L("农历月份", "Lunar month"), selection: choice.month) {
+                ForEach(1...12, id: \.self) { Text(LunarBirthday.monthLabel($0)).tag($0) }
+            }.labelsHidden().accessibilityIdentifier("annual.month")
+            Picker(L("农历日期", "Lunar day"), selection: choice.day) {
+                ForEach(1...30, id: \.self) { Text(LunarBirthday.dayLabel($0)).tag($0) }
+            }.labelsHidden().accessibilityIdentifier("annual.day")
+            Toggle(L("闰月", "Leap"), isOn: choice.isLeapMonth)
+                .toggleStyle(.checkbox).fixedSize()
+                .accessibilityLabel(L("使用闰月", "Use the leap month"))
+                .help(L("若生日或纪念日原本在闰月，请勾选。", "Select this if the original date was in a leap month."))
+        }.pickerStyle(.menu)
+    }
+
+    private func fallbackNote(_ rule: LunarBirthday) -> String {
+        var notes = [String]()
+        if rule.isLeapMonth {
+            notes.append(L("有对应闰月时取闰月，否则取同名普通月。", "Use the leap month when present, otherwise the regular month."))
+        }
+        if rule.day == 30 {
+            notes.append(L("小月没有三十时，按廿九。", "In short months, use day 29."))
+        }
+        return notes.joined(separator: L("", " "))
     }
 }
 
@@ -454,6 +638,8 @@ struct DeadlineEditor: View {
         var result = original
         result.title = title
         result.special = times.kind.special
+        result.repeatRule = times.repeatRule
+        result.lunar = times.lunar
         result.manualArea = times.kind.special == nil ? area : nil
         result.due = times.due
         result.end = times.kind == .deadline ? nil : times.finish
@@ -488,7 +674,7 @@ struct DeadlineEditor: View {
     private var kindPicker: some View {
         Picker(L("事项类型", "Item type"), selection: $times.kind) {
             ForEach(EntryKind.allCases, id: \.self) { kind in
-                if editingCalendar ? kind.special == nil : (!original.linked || (kind.special == nil) == (original.special == nil)) {
+                if (editingCalendar || original.repeatInstance != nil) ? kind.special == nil : (!original.linked || (kind.special == nil) == (original.special == nil)) {
                     Text(kind.displayName).tag(kind)
                 }
             }
@@ -530,7 +716,9 @@ struct DeadlineEditor: View {
     }
 
     @ViewBuilder private var summary: some View {
-        if !times.valid {
+        if let issue = times.repeatIssue {
+            Label(issue, systemImage: "exclamationmark.circle").foregroundStyle(.red)
+        } else if !times.valid {
             Label(times.dayOnly ? L("结束日期不能早于开始日期", "The end date must be on or after the start date.") : L("结束时间必须晚于开始时间", "The end time must be after the start time."),
                   systemImage: "exclamationmark.circle").foregroundStyle(.red)
         } else if times.kind.special != nil {
@@ -557,9 +745,15 @@ struct DeadlineEditor: View {
 
     private var dates: some View {
         VStack(alignment: .leading, spacing: 10) {
-            DateRow(label: times.kind.special?.displayName ?? (times.isPlan ? L("开始", "Start") : L("截止", "Deadline")),
-                    value: Binding(get: { times.start }, set: { times.moveStart(to: $0) }),
-                    dayOnly: times.dayOnly)
+            if times.kind.special != nil {
+                AnnualDateFields(times: $times, draft: draft, linked: original.linked,
+                                 writingToCalendar: original.linked && target != nil)
+            }
+            if times.lunar == nil {
+                DateRow(label: times.kind.special?.displayName ?? (times.isPlan ? L("开始", "Start") : L("截止", "Deadline")),
+                        value: Binding(get: { times.start }, set: { times.moveStart(to: $0) }),
+                        dayOnly: times.dayOnly)
+            }
             if times.isPlan { DateRow(label: L("结束", "End"), value: $times.end, dayOnly: times.dayOnly) }
             if times.kind.special == nil {
                 HStack(spacing: 7) {
@@ -568,22 +762,32 @@ struct DeadlineEditor: View {
                     Button(L("后天", "+2 days")) { chooseDay(2) }
                     Button(L("一周后", "+1 week")) { chooseDay(7) }
                 }.controlSize(.small).padding(.leading, AppLanguage.isEnglish ? 93 : 73)
-            } else {
+            } else if times.lunar == nil {
                 Text(L("按公历每年重复，保留首次日期的年份。", "Repeats yearly on the Gregorian calendar. The original year is saved."))
                     .font(.callout).foregroundStyle(.secondary).padding(.leading, AppLanguage.isEnglish ? 93 : 73)
             }
-            summary.font(.callout).foregroundStyle(.secondary)
+            if times.lunar == nil {
+                HStack(spacing: 8) {
+                    summary.font(.callout).foregroundStyle(.secondary).lineLimit(2).minimumScaleFactor(0.85)
+                    if times.kind.special == nil {
+                        Spacer(minLength: 0)
+                        RepeatFields(times: $times, compact: true).frame(maxWidth: 213, alignment: .trailing)
+                    }
+                }
+            }
         }
     }
 
     private var syncHint: String {
         if classificationOnly { return L("仅调整便签分栏，原日历不变。", "Only the column in Notes will change. The calendar stays the same.") }
+        if let issue = original.syncIssue { return CalendarWriteError.localizedIssue(issue) }
+        if times.lunar != nil { return AnnualDateFields.syncHint(linked: original.linked) }
+        if let hint = times.repeatHint(original: original, local: original.isLocal) { return hint }
         if editingCalendar {
             return times.kind == .deadline
                 ? L("保存将原事件更新为截止时刻的 1 分钟标记，不会新增本地副本。", "This changes the event to a one-minute deadline marker without adding a local copy.")
                 : L("保存将直接更新原日历中的事件，不会新增本地副本。", "This updates the original event without adding a local copy.")
         }
-        if let issue = original.syncIssue { return CalendarWriteError.localizedIssue(issue) }
         if times.kind == .deadline { return L("日历从截止时刻起标记 1 分钟，支持时设为空闲。", "Deadlines appear as one-minute events marked free when supported.") }
         if times.kind.special != nil { return L("从下一次日期开始写入日历，往年的生日和纪念日不补录。", "Only the next occurrence and future years are added to the calendar.") }
         return L("按起止时间更新原日历。", "Updates the start and end times in the original calendar.")
@@ -592,7 +796,7 @@ struct DeadlineEditor: View {
     private var syncPanel: some View {
         VStack(alignment: .leading, spacing: 8) {
             if original.isLocal {
-                LocalStorageNotice()
+                LocalStorageNotice(detail: times.repeatHint(original: original, local: true))
             } else if target != nil || classificationOnly {
                 OriginalCalendarLabel(name: original.calendarLabel(in: access) ?? L("原日历", "Original calendar"))
                 Text(syncHint).font(.callout)
@@ -612,13 +816,21 @@ struct DeadlineEditor: View {
         VStack(alignment: .leading, spacing: 12) {
             classification
             titleField
-            dates
-            Spacer(minLength: 0)
+            if times.kind.special != nil {
+                ScrollView { dates.frame(maxWidth: .infinity, alignment: .leading) }
+                    .scrollBounceBehavior(.basedOnSize)
+            } else {
+                dates
+                Spacer(minLength: 0)
+            }
             syncPanel
             Divider()
             HStack(spacing: 10) {
                 if !editingCalendar && access.canDeleteStored(original) {
-                    Button(L("删除…", "Delete…"), role: .destructive) { deleting = original }
+                    Button(L("删除…", "Delete…"), role: .destructive) {
+                        if original.repeatInstance != nil { onDelete(original) }
+                        else { deleting = original }
+                    }
                         .buttonStyle(.borderless).foregroundStyle(.red)
                         .help(original.deleteLabel).accessibilityLabel(original.deleteLabel)
                 }
@@ -651,7 +863,7 @@ private enum LibraryBucket: Hashable {
     init(_ item: DeadlineItem, at now: Date) {
         if item.special != nil && !item.isExternal { self = .pending }
         else if item.completedAt != nil { self = .completed }
-        else if (item.end ?? .distantFuture) <= now || (item.isExternal && !item.isPlan && item.due < now) { self = .ended }
+        else if (item.end ?? .distantFuture) <= now || (item.isExternal && item.managedOccurrence != true && !item.isPlan && item.due < now) { self = .ended }
         else { self = .pending }
     }
 
@@ -754,7 +966,7 @@ struct DeadlineLibrary: View {
             }
         } else if item.completedAt != nil {
             Text(L("已完成", "Done")).foregroundStyle(.secondary)
-        } else if (item.end ?? .distantFuture) <= now || (item.isExternal && !item.isPlan && item.due < now) {
+        } else if (item.end ?? .distantFuture) <= now || (item.isExternal && item.managedOccurrence != true && !item.isPlan && item.due < now) {
             Text(L("已结束", "Ended")).foregroundStyle(.secondary)
         } else if item.isPlan && item.due <= now {
             Text(L("进行中", "In progress")).foregroundStyle(.green)
@@ -796,7 +1008,7 @@ struct DeadlineLibrary: View {
                 Image(systemName: special == .birthday ? "birthday.cake" : "heart")
                     .font(.system(size: 17)).foregroundStyle(.pink)
                     .frame(width: 24, height: 32).accessibilityLabel(special.displayName)
-            } else if item.isExternal {
+            } else if item.isExternal && item.managedOccurrence != true {
                 Image(systemName: "calendar").font(.system(size: 17))
                     .foregroundStyle(.secondary).frame(width: 24, height: 32)
             } else {
@@ -841,7 +1053,10 @@ struct DeadlineLibrary: View {
                         .frame(width: 24, height: 30).contentShape(Rectangle())
                 }.help(L("查看行程详情", "Show event details")).accessibilityLabel(L("查看行程详情", "Show event details"))
             } else if access.canDeleteStored(item) {
-                Button { deleting = item } label: {
+                Button {
+                    if item.repeatInstance != nil { onDelete(item) }
+                    else { deleting = item }
+                } label: {
                     Image(systemName: "trash").foregroundStyle(.secondary)
                         .frame(width: 24, height: 30).contentShape(Rectangle())
                 }
