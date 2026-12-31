@@ -1,4 +1,4 @@
-# 知更 · Robin 1.0.0 (1)
+# 知更 · Robin 1.1.0 (101)
 
 Copyright © 2026 Chez Emily
 
@@ -28,6 +28,7 @@ SPDX-License-Identifier: GPL-3.0-only
 
 - 2026-12-23　增加本机存储、双语分栏和可选日历连接。改用本机公式估算清明日期。
 - 2026-12-23　加入绘图工具、独立皮肤、本机音频选择、双击构建、离线指南、关于窗口、模拟截图、隔离测试和发行演练。
+- 2026-12-31　1.1.0（构建 101）增加重复行程、农历纪念日、节气、分栏规则和本机备份，修正全天事项的日期处理。
 - 2026-12-24　确定 1.0.0（构建 1）的名称、存储位置及署名。明确图文许可与品牌说明，分开应用和皮肤源码目录。
 - 2026-12-24　调整时间输入框，完善文件检查、保存提示、英文时长识别与皮肤恢复指引。精简双语说明并更新模拟截图。
 
@@ -57,5 +58,6 @@ To the extent permitted by law, Robin comes without any warranty, including impl
 
 - 2026-12-23　Added local storage, bilingual columns and optional calendar access. Switched to a local estimate for Qingming.
 - 2026-12-23　Added drawing tools, skins, audio selection, a build helper, offline guides, an About window, sample screenshots, isolated tests and a release rehearsal.
+- 2026-12-31　1.1.0 (build 101) adds recurring items, lunar anniversaries, solar terms, column rules and local backups, and corrects all-day event dates.
 - 2026-12-24　Set the names, storage location and credits for 1.0.0 (build 1). Clarified licensing and branding. Separated app and skin source folders.
 - 2026-12-24　Improved time fields, file checks, save hints, English duration parsing and skin recovery. Shortened both languages’ instructions and updated sample screenshots.

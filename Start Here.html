@@ -1,6 +1,6 @@
 <!DOCTYPE html><html lang="zh-Hans"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>知更 · Robin 1.0.0 — 图文指南 / Illustrated guide</title><style>
+<title>知更 · Robin 1.1.0 — 图文指南 / Illustrated guide</title><style>
 *{box-sizing:border-box}html{background:#faf9f5;color:#294352;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;scroll-padding-top:20px}
 body{margin:0 auto;max-width:1230px;padding:0 4vw;font-size:16px;line-height:1.85}
 button{font:inherit;cursor:pointer;border:none;background:none;color:inherit;padding:0}
@@ -45,15 +45,16 @@ main details.help{background:#f1f3ef;border:0;border-radius:12px;padding:13px 18
 </style></head><body id="top"><div class="edition" data-lang="zh" lang="zh-Hans" >
     <header><div class="brand"><img alt="小猫米耶" src="Resources/chez-emily-product.png"><div>知更 · Robin<small>Chez Emily</small></div></div>
     <button class="lang" data-to="en">English <span aria-hidden="true">↗</span></button></header>
-    <div class="spread"><aside><details open><summary>使用目录</summary><nav><a href="#zh-1"><span>01</span>第一次打开知更</a><a href="#zh-2"><span>02</span>在桌面上摆好便签</a><a href="#zh-3"><span>03</span>用一句话记下行程</a><a href="#zh-4"><span>04</span>打开周历，找一段空闲</a><a href="#zh-5"><span>05</span>查找、完成或撤销删除</a><a href="#zh-6"><span>06</span>给两栏取名字</a><a href="#zh-7"><span>07</span>连接 Mac 日历（可选）</a><a href="#zh-8"><span>08</span>给周历换一幅风景</a><a href="#zh-9"><span>09</span>给知更鸟戴上圣诞帽</a><a href="#zh-10"><span>10</span>常用快捷键</a><a href="#zh-11"><span>11</span>认识小猫米耶</a><a href="#zh-12"><span>12</span>备份、换版本与卸载</a></nav></details></aside>
+    <div class="spread"><aside><details open><summary>使用目录</summary><nav><a href="#zh-1"><span>01</span>第一次打开知更</a><a href="#zh-2"><span>02</span>在桌面上摆好便签</a><a href="#zh-3"><span>03</span>用一句话记下行程</a><a href="#zh-4"><span>04</span>打开周历，找一段空闲</a><a href="#zh-5"><span>05</span>查找、完成或撤销删除</a><a href="#zh-6"><span>06</span>给两栏取名字，设置自动分栏</a><a href="#zh-7"><span>07</span>连接 Mac 日历（可选）</a><a href="#zh-8"><span>08</span>给周历换一幅风景</a><a href="#zh-9"><span>09</span>给知更鸟戴上圣诞帽</a><a href="#zh-10"><span>10</span>常用快捷键</a><a href="#zh-11"><span>11</span>认识小猫米耶</a><a href="#zh-12"><span>12</span>备份、换版本与卸载</a></nav></details></aside>
     <main><div class="welcome"><small>桌面便签与周历　·　macOS</small><h1>知更 · Robin 使用说明</h1><p>你好，我是知更。桌面上给我留一小角，接下来几天的工作和生活就能一起看了。</p>
 <p>默认 <strong>仅用知更</strong>。两栏都离线保存在这台 Mac 上，重启后还在。无需日历权限，不会同步到其他设备。</p>
 <p>图里的日程和账户都是示例。</p>
 <ol class="route"><li><a href="#zh-1"><b>01</b><span><strong>下载和安装</strong><span>Build Robin.command</span></span></a></li><li><a href="#zh-2"><b>02</b><span><strong>摆好便签</strong><span>选 3 天或 7 天</span></span></a></li><li><a href="#zh-3"><b>03</b><span><strong>记第一条安排</strong><span>点便签右上角的 ＋</span></span></a></li></ol>
     <div class="tip">点一下图片，可以放大看细节。</div></div>
     <section id="zh-1"><h2><span>01</span>第一次打开知更</h2><p>点屏幕左上角的 <strong>苹果菜单 → 关于本机</strong>。需要 <a href="https://support.apple.com/zh-cn/116943">Apple 芯片</a> 和 <strong>macOS 14 或更高版本</strong>。Intel 机型暂不支持。</p>
-<p>只下载 <code>Robin-1.0.0-Source.zip</code>。源码包里的助手会自动生成应用。无需写代码或购买开发者会员。</p>
+<p>只下载 <a href="https://github.com/ChezEmily/Robin/releases/download/v1.1.0/Robin-1.1.0-Source.zip"><code>Robin-1.1.0-Source.zip</code></a>。源码包里的助手会自动生成应用。无需写代码或购买开发者会员。</p>
 <p><strong>请先确认下载来源可信。</strong> 应用由这台 Mac 本地签名，未经 Apple 公证。</p>
+<p><strong>已安装 1.0.0？</strong> 先按<a href="#zh-12">第 12 章</a>退出旧版、备份整个数据文件夹。新旧版共用数据位置。</p>
 <h3>从下载到打开</h3>
 <ol>
 <li>在 <strong>访达 → 下载</strong> 中双击压缩包。已经解压了？直接打开 <code>Robin</code> 文件夹。</li>
@@ -117,12 +118,25 @@ main details.help{background:#f1f3ef;border:0;border-radius:12px;padding:13px 18
 <td>Tomorrow 14:00–15:00 Team meeting</td>
 <td>明天 14:00–15:00 开会</td>
 </tr>
+<tr>
+<td>每周三下午两点到四点开组会，共8次</td>
+<td>每周三 14:00–16:00，共 8 次</td>
+</tr>
+<tr>
+<td>每周五下午五点交周报</td>
+<td>每周五 17:00 截止</td>
+</tr>
+<tr>
+<td>农历八月十五妈妈生日</td>
+<td>按农历每年重复的生日</td>
+</tr>
 </tbody>
 </table>
+<p>也可以在空白输入框旁点 <strong>示例</strong>。选择一句后会生成可编辑的草稿，核对后再点 <strong>保存</strong>。</p>
 <h3>收到会议通知时</h3>
 <ol>
 <li>复制一场会议或讲座的通知，点新建面板的 <strong>粘贴通知</strong>。知更在本机提取时间、地点、会议号和链接。</li>
-<li>检查日期和时长。重复安排一次核对一场。若有提示，修正后勾选 <strong>已核对以上信息</strong>。</li>
+<li>检查日期和时长。反复举行的活动还要核对「重复」里的日期和次数。若有提示，修正后勾选 <strong>已核对以上信息</strong>。</li>
 </ol>
 <p><strong>会议链接可能带密码。</strong> 选 <strong>仅存本机</strong> 可避免共享。若显示 <strong>随日历同步</strong>，其他日历成员也可能看到地点、会议号和完整链接。</p>
 </section><section id="zh-4"><h2><span>04</span>打开周历，找一段空闲</h2><p>点便签顶部的 <strong>周历</strong>。双击空白时间格，或拖出一段时间，就能新建行程。</p>
@@ -132,7 +146,7 @@ main details.help{background:#f1f3ef;border:0;border-radius:12px;padding:13px 18
 <li><strong>调整视图</strong>　顶部可选 5 至 9 天，或只看一栏。底部的 <strong>−</strong> 和 <strong>＋</strong> 调整时间格高度。</li>
 <li><strong>改时间</strong>　先保存或取消草稿。拖动色块改期，拖上沿或下沿调整起止时间，每次调整 15 分钟。全天行程可左右拖动。</li>
 </ul>
-<p><strong>松手就会改期</strong>，关联的原日历也会更新。想取消，松手前按 <strong>Esc</strong>。生日、纪念日和只读日程不能拖动。</p>
+<p>普通行程松手就会改期，关联的原日历也会更新。重复行程还要确认修改范围。想取消，松手前按 <strong>Esc</strong>。生日、纪念日和只读日程不能拖动。</p>
 <h3>新建时选哪一种？</h3>
 <table>
 <thead>
@@ -160,14 +174,27 @@ main details.help{background:#f1f3ef;border:0;border-radius:12px;padding:13px 18
 </tr>
 </tbody>
 </table>
-<p>生日和纪念日按公历每年重复，2 月 29 日只在闰年出现。</p>
-<p>存入日历时从下一次开始，<strong>修改或删除会影响整个系列</strong>。</p>
-<p>农历和节假日标记仅供参考，适用年份见<a href="#zh-notes">发布说明</a>。</p>
+<h3>怎么安排重复行程或 DDL？</h3>
+<ol>
+<li>选 <strong>行程</strong> 或 <strong>DDL</strong>，设好第一次的时间，点 <strong>重复</strong>。</li>
+<li>可以选每天、工作日、每周、每两周、每月或每年。想在每周一、三开会，选 <strong>自定义</strong>，设为每 1 周，勾选一、三。工作日按周一至周五计算，节假日和调休不改变这条规则。</li>
+<li>选择一直重复、指定截止日期（含当天）或总次数（含第一次）。核对预览里的日期，点 <strong>完成</strong>，确认保存位置再点 <strong>保存</strong>。</li>
+</ol>
+<p>改期或删除时，请按实际需要选择范围。<strong>仅此次</strong> 保留其他日期。<strong>此次及以后</strong> 从选中的这次起生效。<strong>整个系列</strong> 包括过去的日期。如果更改重复规则、编辑单独改过的某次或处理外部日程，能选的范围可能会减少。</p>
+<h3>家人的生日过农历，怎么记？</h3>
+<ol>
+<li>选 <strong>生日</strong> 或 <strong>纪念日</strong>，在 <strong>每年重复</strong> 下切换 <strong>公历</strong> 或 <strong>农历</strong>。公历 2 月 29 日只在闰年出现。</li>
+<li>农历选月份和日期，有需要再勾 <strong>闰月</strong>。农历三十遇小月用廿九，指定闰月而当年没有这个闰月时用同名普通月。</li>
+<li>核对 <strong>下次公历</strong> 的日期。仅存本机时，知更记住一条规则。保存到外部日历时，展开 <strong>将写入的日期</strong>，检查接下来的五次。每次各占一天。</li>
+</ol>
+<p>知更运行且日历保持连接时，会陆续补齐后续农历日期。发现关联事项冲突会暂停。已关联的生日和纪念日要换历法，请另建一条并核对旧记录，避免重复。<strong>删除已关联的生日或纪念日会影响整个系列，包括以往日期。</strong></p>
+<h3>哪些日子需要标出来？</h3>
+<p>右击便签选 <strong>日期与节日…</strong>。可单独开关农历日期、15 个传统节日、二十四节气、法定节假日和调休，也可以选择显示在便签、周历或侧边月历。标记不会写入日历。节气按北京时间计算，覆盖 1901–2100 年。中国大陆放假和调休表覆盖 2025–2027 年。</p>
 </section><section id="zh-5"><h2><span>05</span>查找、完成或撤销删除</h2><p>忘了哪天交稿？右击便签选 <strong>全部事项…</strong>，搜「初稿」。也能搜分栏名或已读入的日历名。</p>
 <figure class="shot library"><button class="zoom" aria-label="放大图片"><img loading="lazy" src="Docs/Images/library-zh.png" alt="全部事项。上方可切换待办、已结束和已完成"></button><figcaption>全部事项。上方可切换待办、已结束和已完成</figcaption></figure>
 <ul>
 <li><strong>做完了</strong>　点便签或列表中标题前的小圆圈。点错了？到 <strong>已完成</strong> 里再点一次。</li>
-<li><strong>能打勾的事项</strong>　在知更里新建的截止事项和行程。完成状态只记在本机。</li>
+<li><strong>能打勾的事项</strong>　在知更里新建的截止事项和行程。重复事项可以逐次完成。完成状态只记在本机。</li>
 </ul>
 <h3>不小心删掉了怎么办？</h3>
 <p><strong>每条都有 10 秒可以撤销。</strong> 点周历底部的 <strong>撤销</strong>，或右击便签选带标题的 <strong>撤销删除</strong>。</p>
@@ -176,15 +203,17 @@ main details.help{background:#f1f3ef;border:0;border-radius:12px;padding:13px 18
 <li><strong>删除</strong>　在周历中保存或取消草稿，选中可编辑的事项，按 <strong>Delete</strong> 或 <strong>Fn + Delete</strong>。删除生日或纪念日要确认整个系列。</li>
 <li><strong>倒计时结束</strong>　关联事项也会从原日历删除。退出时，知更会等删除处理完再关闭。</li>
 </ul>
-</section><section id="zh-6"><h2><span>06</span>给两栏取名字</h2><p>右击便签选 <strong>便签分栏…</strong>。输入新名字，再点喜欢的颜色。便签、周历和列表会一起更新。</p>
+</section><section id="zh-6"><h2><span>06</span>给两栏取名字，设置自动分栏</h2><p>右击便签选 <strong>便签分栏…</strong>。输入新名字，再点喜欢的颜色。便签、周历和列表会一起更新。</p>
 <figure class="shot columns"><button class="zoom" aria-label="放大图片"><img loading="lazy" src="Docs/Images/columns-zh.png" alt="第一栏改成薰衣草紫的「项目」，第二栏改成薄荷绿的「日常」"></button><figcaption>第一栏改成薰衣草紫的「项目」，第二栏改成薄荷绿的「日常」</figcaption></figure>
 <ul>
 <li>留空就用当前语言的默认名。自取的名字不会随语言改变。</li>
 <li>点 <strong>恢复默认</strong> 还原这一栏的名称和颜色。已有事项不会移动。</li>
 </ul>
+<p>想把「投稿」归到第一栏，「聚餐」归到第二栏？在 <strong>自动分栏关键词</strong> 中，第一栏填「投稿，审稿」，第二栏填「聚餐，健身」，点 <strong>应用规则</strong>。同一关键词只能放在一栏。</p>
+<p>手动选择优先。自动分栏先找标题中最长的自定义关键词，再按内置规则和日历来源判断。生日和纪念日固定进入第二栏。修改关键词可能改变已有事项的显示位置，原日历保持不变。新事项默认跟随分栏选择保存位置，请在保存前核对。</p>
 </section><section id="zh-7"><h2><span>07</span>连接 Mac 日历（可选）</h2><p>只想在这台 Mac 上记事？跳过这一章就好。</p>
 <p><strong>仅用模拟账户测试过。</strong> 真实授权、读写和跨设备同步仍待验证。</p>
-<p>连接后，保存、拖动或删除关联事项会改动原日历。</p>
+<p>连接后，保存、拖动或删除关联事项会改动原日历。建议先选一个专门的测试日历，验证一条新事项在另一台设备上的新增、修改和删除。</p>
 <h3>第一步，允许访问</h3>
 <ol>
 <li>右击便签选 <strong>连接 Mac 日历…</strong>。只打开设置不会申请权限。</li>
@@ -224,9 +253,13 @@ main details.help{background:#f1f3ef;border:0;border-radius:12px;padding:13px 18
 <li><strong>保存到</strong>　可单独为新事项选位置。默认跟随当前分栏，沿用打开草稿时的设置。换栏后，请核对保存按钮旁的位置。</li>
 </ul>
 <p>改分栏或默认保存位置不会迁移旧事项。</p>
+<h3>现在连上了吗？</h3>
+<p>在 <strong>日历与保存位置…</strong> 查看可用账户、读取时间和写入提示。<strong>上次读取</strong> 表示知更从 Mac 日历读取数据的时间。其他设备何时收到变更，由日历账户负责。隐藏的日历仍可能接收新事项，请核对每栏的保存位置。</p>
+<h3>旧版全天事项多占了一天？</h3>
+<p>在 <strong>显示哪些日历</strong> 勾选对应日历，再到 <strong>旧版全天事项</strong> 点 <strong>只读检查</strong>。只检查已勾选的可写日历中与知更关联的符合条件的旧记录。点 <strong>核对…</strong> 比较日期，确实多出一天才逐条确认修正。原本就有意延长的行程请保留。</p>
 <h3>有些安排找不到或改不了？</h3>
 <ul>
-<li><strong>找邀请</strong>　开启 <strong>显示他人发来的邀请</strong>。邀请、外部重复日程和其他只读事项请到原日历修改。</li>
+<li><strong>找邀请</strong>　开启 <strong>显示他人发来的邀请</strong>。部分外部重复日程可直接修改。邀请、只读事项和复杂重复规则请到原日历查看。</li>
 <li><strong>找旧日程</strong>　先在周历翻到对应日期。通常只读入过去 30 天、今天、未来 90 天和正在看的日期。搜索只查已读入的内容。</li>
 <li><strong>分栏不对</strong>　读入时先看你手动选的栏，再看标题，最后用日历右侧的默认栏。</li>
 </ul>
@@ -241,7 +274,7 @@ main details.help{background:#f1f3ef;border:0;border-radius:12px;padding:13px 18
 </section><section id="zh-8"><h2><span>08</span>给周历换一幅风景</h2><p>右击便签选 <strong>周历背景与便签外观…</strong>。点选 12 幅插画中的一幅，或选 <strong>蓝灰纯色</strong>。知更会记住你的选择。</p>
 <figure class="shot appearance"><button class="zoom" aria-label="放大图片"><img loading="lazy" src="Docs/Images/appearance-zh.png" alt="周历选了「林间木屋」。下方滑块控制桌面便签的透明程度"></button><figcaption>周历选了「林间木屋」。下方滑块控制桌面便签的透明程度</figcaption></figure>
 <p>想透出一点桌面？把 <strong>桌面便签不透明度</strong> 调到 86%。点 <strong>还原便签</strong> 恢复完全不透明。周历始终不透明。</p>
-</section><section id="zh-9"><h2><span>09</span>给知更鸟戴上圣诞帽</h2><p>普通版已经有全部日程功能。想给小鸟换装，再单独下载 <code>Christmas.robinskin</code>。无需下载皮肤源码，导入后可以离线用。</p>
+</section><section id="zh-9"><h2><span>09</span>给知更鸟戴上圣诞帽</h2><p>普通版已经有全部日程功能。想给小鸟换装，再单独下载 <a href="https://github.com/ChezEmily/Robin/releases/download/v1.0.0/Christmas.robinskin"><code>Christmas.robinskin</code></a>。无需下载皮肤源码，导入后可以离线用。</p>
 <ol>
 <li>右击便签，选 <strong>皮肤… → 导入皮肤…</strong>。</li>
 <li>选中 <code>Christmas.robinskin</code>，导入后立即生效。下次打开还会保留。</li>
@@ -317,25 +350,32 @@ main details.help{background:#f1f3ef;border:0;border-radius:12px;padding:13px 18
 <li>可以商用或收费。<strong>向他人分发修改版时不能闭源</strong>，须沿用 GPL 第 3 版，保留必要声明，注明改动和日期。</li>
 <li>分发编译好的应用时，须按许可向接收者提供该版本的完整对应源码。保留署名不代表 Chez Emily 推荐修改版。</li>
 </ul>
-</section><section id="zh-12"><h2><span>12</span>备份、换版本与卸载</h2><h3>先备份本机安排</h3>
+</section><section id="zh-12"><h2><span>12</span>备份、换版本与卸载</h2><h3>在 1.1.0 中备份与恢复</h3>
+<ol>
+<li>右击便签，选 <strong>备份与恢复… → 立即备份</strong>。点 <strong>在访达中查看</strong>，把文件复制到其他安全位置。原件位于 <code>RobinDesktop/Backups/</code>。</li>
+<li>要恢复时，点 <strong>选择备份…</strong>，选择备份文件或从 1.0.0 保留下来的 <code>deadlines.json</code> 副本。预览新增、更新、相同和跳过的记录数，再决定是否恢复分栏和日期偏好。</li>
+<li>同一条事项采用备份里的版本。本机独有的事项默认保留，勾选移除才会删除。点 <strong>恢复…</strong> 后确认，知更先将当前本机数据另存为一份 <code>Before-Restore-</code> 开头的备份，再执行恢复。</li>
+</ol>
+<p>备份包含仅存本机的事项、重复规则、单次修改、完成状态和分栏、日期偏好。不含外部日历记录、账户或皮肤。恢复不会向日历写入事项，也不能找回已从日历删除的记录。备份文件未加密，可能含会议链接，请妥善保管。</p>
+<h3>升级前备份整个文件夹（包括 1.0.0）</h3>
 <ol>
 <li>在小鸟菜单里选 <strong>打开数据文件夹</strong>，留着访达窗口。选 <strong>退出知更</strong>，等小鸟消失。</li>
 <li>回到访达，按 <a href="https://support.apple.com/zh-cn/102650">⌘↑ 回到上一级</a>。选中整个 <code>RobinDesktop</code> 文件夹，按 <strong>⌘C</strong> 复制。</li>
 <li>在应用和源码文件夹以外找个安全位置，新建以日期命名的空文件夹。打开它，按 <strong>⌘V</strong> 粘贴。</li>
 </ol>
-<p>备份可能含会议链接，请妥善保管。语言、分栏等偏好、系统日历账户和个人音乐不在这份备份里。</p>
+<p>这个文件夹可能含日历关联记录和会议链接，请妥善保管。应用偏好另存于 <code>local.chezemily.robin</code>。系统日历账户和个人音乐也需单独保管。</p>
 <p>首次保存后，记录在 <code>deadlines.json</code> 里。再次保存时，上一份记录会存到 <code>deadlines.backup.json</code>。</p>
 <h3>换版本</h3>
-<p>早期测试版和个人版的数据不会自动迁移。请先用旧版单独备份。</p>
+<p>1.1.0 沿用 1.0.0 的 <code>~/Library/Application Support/RobinDesktop/</code> 目录。通常无需导入。保存重复或农历规则后，旧版可能无法读取新文件，请保留升级前的副本。早期测试版和个人版的数据不会自动迁移。</p>
 <ol>
 <li>备份并退出旧版。把新版压缩包解压到空文件夹，按<a href="#zh-1">第 1 章</a>生成应用。保留旧应用和备份。</li>
-<li>一次只打开一个版本。在 <strong>关于知更…</strong> 核对版本，再检查安排和日历保存位置。</li>
+<li>一次只打开一个版本。在 <strong>关于知更…</strong> 核对版本，再检查安排和日历保存位置。系统可能要求重新授权。</li>
 <li>少了记录？先退出，保留原文件和备份，别急着重新添加或覆盖。</li>
 </ol>
 <h3>卸载</h3>
 <p>备份并退出后，在访达里只把「知更」应用拖到废纸篓。可参考 <a href="https://support.apple.com/zh-cn/102610">Apple 的卸载说明</a>。</p>
 <p>本机记录、偏好和日历日程会保留。撤销日历权限见<a href="#zh-7">第 7 章</a>。</p>
-</section><details id="zh-notes"><summary>首版发布说明</summary><h2>知更 · Robin 1.0.0 (1)</h2>
+</section><details id="zh-notes"><summary>1.1.0 发布说明</summary><h2>知更 · Robin 1.1.0 (101)</h2>
 <p><strong>Chez Emily</strong> · Apple 芯片 Mac · macOS 14 或更高版本</p>
 <h3>第一次用，只需下载普通版</h3>
 <table>
@@ -348,50 +388,52 @@ main details.help{background:#f1f3ef;border:0;border-radius:12px;padding:13px 18
 <tbody>
 <tr>
 <td>使用知更</td>
-<td><code>Robin-1.0.0-Source.zip</code></td>
+<td><a href="https://github.com/ChezEmily/Robin/releases/download/v1.1.0/Robin-1.1.0-Source.zip"><code>Robin-1.1.0-Source.zip</code></a></td>
 </tr>
 <tr>
 <td>加上圣诞装饰（可选）</td>
-<td><code>Christmas.robinskin</code></td>
+<td><a href="https://github.com/ChezEmily/Robin/releases/download/v1.0.0/Christmas.robinskin"><code>Christmas.robinskin</code></a></td>
 </tr>
 <tr>
 <td>修改圣诞皮肤（可选）</td>
-<td><code>Robin-Christmas-1.0.0-Source.zip</code></td>
+<td><a href="https://github.com/ChezEmily/Robin/releases/download/v1.0.0/Robin-Christmas-1.0.0-Source.zip"><code>Robin-Christmas-1.0.0-Source.zip</code></a></td>
 </tr>
 </tbody>
 </table>
 <p>确认来源可信后，解压普通版。在 <code>Robin</code> 文件夹里双击 <code>Start Here.html</code>，按指南<a href="#zh-1">第 1 章</a>操作。</p>
 <p><code>Build Robin.command</code> 会在本机生成应用并临时签名。无需写代码或购买开发者会员。应用未经 Apple 公证。</p>
-<h3>首版可以做什么？</h3>
+<h3>1.1.0 有哪些新变化？</h3>
 <ul>
-<li><strong>记安排</strong>　输入中英文短句或粘贴一条会议通知。保存前核对日期、时长和地点。</li>
-<li><strong>看便签</strong>　查看从今天起 3 天或 7 天的安排。两栏可分别改名、换色。</li>
-<li><strong>排时间</strong>　周历可看连续 5 至 9 天。按栏筛选，拖动改期或调整时长。</li>
-<li><strong>撤销删除</strong>　每条都有 10 秒。误删后，点周历底部的 <strong>撤销</strong>。</li>
-<li><strong>换背景</strong>　可选纯色或 12 幅插画。</li>
-<li><strong>认识米耶</strong>　点菜单里的 <strong>关于知更…</strong>，看看工作室的小猫。</li>
+<li><strong>重复行程和截止事项</strong>　试试「每周三下午两点到四点开组会，共8次」。可以选择多个星期几、设间隔、设截止日期或次数。保存前有日期预览。</li>
+<li><strong>单次改期</strong>　修改或删除时，根据可用选项选择仅此次、此次及以后或整个系列。单次完成只记在本机。删除后 10 秒内可按 <strong>⌘Z</strong>，连删多条可以逐条撤销。</li>
+<li><strong>农历生日和纪念日</strong>　预览下次对应的公历日期。保存到外部日历时写入接下来五次单日全天事项。知更在运行且保持连接时补齐后续日期，遇到冲突会暂停。</li>
+<li><strong>日期与节日</strong>　分别选择在便签、周历和侧边月历显示农历、15 个传统节日、二十四节气或法定节假日和调休。</li>
+<li><strong>分栏关键词</strong>　可以给两栏各设一组关键词。手动分栏优先，已有事项留在原日历。</li>
+<li><strong>日历状态</strong>　查看最近一次读取、可用账户和隐藏的保存位置。读取时间只表示知更上次从 Mac 日历获取数据的时间。</li>
+<li><strong>本机备份与恢复</strong>　恢复前能预览差异，确认后先保存当前快照。默认保留本机独有的事项。</li>
 </ul>
+<h3>升级和全天事项修复</h3>
+<p>从 1.0.0 升级前，请按指南<a href="#zh-12">第 12 章</a>退出旧版并备份整个 <code>RobinDesktop</code> 文件夹。新版会沿用其中的数据。保存重复或农历规则后，旧版可能无法读取新数据。请保留升级前的备份。</p>
+<p>修复了某些全天事项在日历中多占一天的问题。已关联的旧记录可在 <strong>日历与保存位置… → 旧版全天事项</strong> 中只读检查。逐条核对原计划日期和当前日期，确认后才会更改原日历。</p>
 <h3>日历由你决定</h3>
-<p>两栏默认只在知更里保存。授权后，每栏可以另选能写入的本机、iCloud 或 Google 日历。新建时也能单独选一次。</p>
+<p>两栏默认只在知更里保存。首次授权后，每栏可以另选能写入的本机、iCloud 或 Google 日历。新建时也能单独选一次。</p>
 <ul>
 <li>可单独选择显示哪些日历。换栏、改默认位置或断开连接都不会移动旧事项。</li>
 <li><strong>保存、拖动或删除日历事项会更改原日历。</strong></li>
 <li>会议链接可能含密码，共享前请确认谁能看到。</li>
-<li>只读、订阅和系统生日日历不能用来保存。邀请和外部重复日程请到原日历修改。</li>
-<li>知更只载入近期和正在查看的日程。</li>
+<li>只读、订阅和系统生日日历不能用来保存。部分外部重复日程可以直接修改。邀请、只读事项和复杂重复规则请到原日历查看。</li>
+<li>删除已关联的生日或纪念日会影响整个系列，包括以往日期，请仔细核对确认提示。</li>
 </ul>
 <p><strong>测试和截图都用模拟数据。</strong> 真实账户的授权、读写、跨设备同步和重新签名后的权限保留情况尚未验证。</p>
 <h3>圣诞皮肤也能离线用</h3>
 <p>从 <strong>皮肤… → 导入皮肤…</strong> 选择 <code>Christmas.robinskin</code>。可随时关闭或移除，重启后会记住选择。</p>
 <p>九枚贴纸默认静音。皮肤不含音乐，每枚都能另选本机音频。</p>
-<h3>日期和备份</h3>
+<h3>日期和数据范围</h3>
 <ul>
-<li>生日和纪念日按公历每年重复，农历仅供参考。</li>
-<li>中国大陆放假和调休表覆盖 2025–2027 年，假期以官方通知为准。</li>
-<li>本机按太阳位置估算 2025–2040 年的清明日期。</li>
-<li>早期测试版和个人版的数据、设置不会自动迁移。换版前请按指南<a href="#zh-12">第 12 章</a>备份。</li>
-<li>本机记录在 <code>~/Library/Application Support/RobinDesktop/</code>。</li>
-<li>偏好设置另存于 <code>local.chezemily.robin</code>。</li>
+<li>农历三十遇小月用廿九。没有对应闰月时，选定的闰月生日或纪念日用同名普通月。</li>
+<li>节气按北京时间所在日期显示，覆盖 1901–2100 年。中国大陆放假和调休表覆盖 2025–2027 年，假期以官方通知为准。</li>
+<li>本机记录在 <code>~/Library/Application Support/RobinDesktop/</code>。偏好设置另存于 <code>local.chezemily.robin</code>。</li>
+<li>应用内备份只含本机事项及其重复规则、例外、完成状态，以及分栏与日期偏好。没有外部日历记录、账户或皮肤。备份未加密，可能含会议链接，请妥善保管。</li>
 </ul>
 <h3>许可与署名</h3>
 <p>Copyright © 2026 Chez Emily · <strong>GPL-3.0-only</strong> · 允许修改和商用</p>
@@ -411,18 +453,19 @@ main details.help{background:#f1f3ef;border:0;border-radius:12px;padding:13px 18
 <p>知更在本机检查并复制皮肤包。导入时不联网、不执行脚本，也不需要日历权限。</p>
 <p>安装副本在 <code>~/Library/Application Support/RobinDesktop/Skins/</code>。若选中的皮肤损坏，启动时会恢复普通外观。</p>
 </details>
-    <footer>© 2026 Chez Emily　·　Robin 1.0.0　·　GPL-3.0-only　 <a href="#top">回到开头 ↑</a></footer></main></div></div><div class="edition" data-lang="en" lang="en" hidden>
+    <footer>© 2026 Chez Emily　·　Robin 1.1.0　·　GPL-3.0-only　 <a href="#top">回到开头 ↑</a></footer></main></div></div><div class="edition" data-lang="en" lang="en" hidden>
     <header><div class="brand"><img alt="Miel the cat" src="Resources/chez-emily-product.png"><div>Robin · 知更<small>Chez Emily</small></div></div>
     <button class="lang" data-to="zh">简体中文 <span aria-hidden="true">↗</span></button></header>
-    <div class="spread"><aside><details open><summary>Contents</summary><nav><a href="#en-1"><span>01</span>Open Robin for the first time</a><a href="#en-2"><span>02</span>Find a spot for your note</a><a href="#en-3"><span>03</span>Type a plan in one line</a><a href="#en-4"><span>04</span>Find a free hour in Week</a><a href="#en-5"><span>05</span>Find, finish or restore an item</a><a href="#en-6"><span>06</span>Give each column a name</a><a href="#en-7"><span>07</span>Connect Mac calendars (optional)</a><a href="#en-8"><span>08</span>Choose a background for Week</a><a href="#en-9"><span>09</span>Give Robin a Santa hat</a><a href="#en-10"><span>10</span>Keyboard shortcuts</a><a href="#en-11"><span>11</span>Meet Miel</a><a href="#en-12"><span>12</span>Back up, update or uninstall</a></nav></details></aside>
+    <div class="spread"><aside><details open><summary>Contents</summary><nav><a href="#en-1"><span>01</span>Open Robin for the first time</a><a href="#en-2"><span>02</span>Find a spot for your note</a><a href="#en-3"><span>03</span>Type a plan in one line</a><a href="#en-4"><span>04</span>Find a free hour in Week</a><a href="#en-5"><span>05</span>Find, finish or restore an item</a><a href="#en-6"><span>06</span>Name the columns and set keyword rules</a><a href="#en-7"><span>07</span>Connect Mac calendars (optional)</a><a href="#en-8"><span>08</span>Choose a background for Week</a><a href="#en-9"><span>09</span>Give Robin a Santa hat</a><a href="#en-10"><span>10</span>Keyboard shortcuts</a><a href="#en-11"><span>11</span>Meet Miel</a><a href="#en-12"><span>12</span>Back up, update or uninstall</a></nav></details></aside>
     <main><div class="welcome"><small>Desktop notes & week view　·　macOS</small><h1>A little guide to Robin</h1><p>Hi, I’m Robin. Give me a corner of your desktop and I’ll keep the next few days of work and life in sight.</p>
 <p>Start with <strong>Robin Only</strong>. Both columns work offline and keep your plans on this Mac after a restart. No calendar access or syncing.</p>
 <p>The pictures use sample plans and accounts.</p>
 <ol class="route"><li><a href="#en-1"><b>01</b><span><strong>Install Robin</strong><span>Build Robin.command</span></span></a></li><li><a href="#en-2"><b>02</b><span><strong>Arrange your note</strong><span>Choose 3 or 7 days</span></span></a></li><li><a href="#en-3"><b>03</b><span><strong>Add a plan</strong><span>Click + on the note</span></span></a></li></ol>
     <div class="tip">Select any picture for a closer look.</div></div>
     <section id="en-1"><h2><span>01</span>Open Robin for the first time</h2><p>Choose <strong>Apple menu → About This Mac</strong>. You need <a href="https://support.apple.com/en-us/116943">Apple silicon</a> and <strong>macOS 14 or later</strong>. Intel Macs aren’t supported.</p>
-<p>Download just <code>Robin-1.0.0-Source.zip</code>. It contains the code and a helper that builds the app on your Mac. You don’t need to code or pay for a developer membership.</p>
+<p>Download <a href="https://github.com/ChezEmily/Robin/releases/download/v1.1.0/Robin-1.1.0-Source.zip"><code>Robin-1.1.0-Source.zip</code></a>. It contains the code and a helper that builds the app on your Mac. You don’t need to code or pay for a developer membership.</p>
 <p><strong>Check that you trust the download.</strong> Your Mac signs the app locally. Apple hasn’t notarized it.</p>
+<p><strong>Already using 1.0.0?</strong> Follow <a href="#en-12">chapter 12</a> to quit Robin and back up the entire data folder first. The two versions share a data location.</p>
 <h3>From download to desktop</h3>
 <ol>
 <li>In <strong>Finder → Downloads</strong>, double-click the ZIP. Already unzipped? Open the <code>Robin</code> folder.</li>
@@ -486,12 +529,25 @@ main details.help{background:#f1f3ef;border:0;border-radius:12px;padding:13px 18
 <td>明晚七点半打羽毛球，两小时</td>
 <td>Badminton tomorrow from 19:30 to 21:30</td>
 </tr>
+<tr>
+<td>Every Wednesday 2–4 PM Team meeting for 8 weeks</td>
+<td>Eight weekly meetings, 14:00–16:00</td>
+</tr>
+<tr>
+<td>Every Friday 5 PM submit report</td>
+<td>A deadline every Friday at 17:00</td>
+</tr>
+<tr>
+<td>Lunar 8/15 Mom’s birthday</td>
+<td>A birthday that repeats each lunar year</td>
+</tr>
 </tbody>
 </table>
+<p>You can also choose <strong>Examples</strong> beside the empty field. Choosing a sample opens an editable draft. Check the details before clicking <strong>Save</strong>.</p>
 <h3>Paste a meeting notice</h3>
 <ol>
 <li>Copy one meeting or lecture notice. Click <strong>Paste</strong> in a new draft. Robin looks for times, location, meeting ID and link on your Mac.</li>
-<li>Check the date and duration. Review one occurrence at a time. If a warning appears, fix the details and select <strong>I’ve checked the details</strong>.</li>
+<li>Check the date and duration. For repeating events, check the dates and count under <strong>Repeat</strong>. If a warning appears, fix the details and select <strong>I’ve checked the details</strong>.</li>
 </ol>
 <p><strong>Links may contain passcodes.</strong> Choose <strong>On This Mac</strong> for privacy. With <strong>Syncs to calendar</strong>, others may see the location, meeting ID and full link.</p>
 </section><section id="en-4"><h2><span>04</span>Find a free hour in Week</h2><p>Click <strong>Week</strong> on the note. Double-click an empty slot or drag across a stretch of time to add an event.</p>
@@ -501,7 +557,7 @@ main details.help{background:#f1f3ef;border:0;border-radius:12px;padding:13px 18
 <li><strong>Adjust the view.</strong> Show five to nine days or filter by column. The <strong>−</strong> and <strong>+</strong> at the bottom change row height.</li>
 <li><strong>Reschedule.</strong> Save or cancel any draft first. Drag a block to move it, or its top or bottom edge to adjust times in 15-minute steps. All-day events move sideways.</li>
 </ul>
-<p><strong>Release to save</strong>, including to a linked calendar. Press <strong>Esc</strong> first to cancel. Birthdays, anniversaries and read-only events can’t be dragged.</p>
+<p>For a single event, releasing the block saves the change, including to a linked calendar. Repeating events also ask which dates to change. Press <strong>Esc</strong> first to cancel. Birthdays, anniversaries and read-only events can’t be dragged.</p>
 <h3>Which type should I choose?</h3>
 <table>
 <thead>
@@ -529,13 +585,26 @@ main details.help{background:#f1f3ef;border:0;border-radius:12px;padding:13px 18
 </tr>
 </tbody>
 </table>
-<p>Special dates repeat yearly on the Gregorian calendar. February 29 only appears in leap years.</p>
-<p>A calendar series starts with the next occurrence. <strong>Editing or deleting affects the whole series.</strong></p>
-<p>Lunar dates and holiday labels are for reference. See <a href="#en-notes">release notes</a> for coverage.</p>
+<h3>Set up a repeating event or deadline</h3>
+<ol>
+<li>Choose <strong>Event</strong> or <strong>Deadline</strong>, set the first date and time, then click <strong>Repeat</strong>.</li>
+<li>Pick daily, weekdays, weekly, every two weeks, monthly or yearly. For Mondays and Wednesdays, choose <strong>Custom</strong>, repeat every 1 week and select both days. Weekdays always means Monday to Friday, regardless of holidays or make-up days.</li>
+<li>Choose no end, an end date (inclusive) or a total count including the first event. Check the preview, click <strong>Done</strong>, verify the destination and click <strong>Save</strong>.</li>
+</ol>
+<p>When you move, edit or delete an occurrence, choose the scope carefully. <strong>This Event Only</strong> leaves other dates alone. <strong>This and Future Events</strong> starts with the selected occurrence. <strong>Entire Series</strong> includes past dates. Options vary when you change the rule, edit an exception or work with an external series.</p>
+<h3>Remember a lunar birthday</h3>
+<ol>
+<li>Choose <strong>Birthday</strong> or <strong>Anniversary</strong>, then <strong>Gregorian</strong> or <strong>Lunar</strong>. Gregorian February 29 only appears in leap years.</li>
+<li>For lunar dates, pick the month and day. Select the leap month if needed. Day 30 falls back to day 29 in a short month. If the selected leap month is missing that year, Robin uses its regular month.</li>
+<li>Check the next Gregorian date. On this Mac, Robin keeps a single rule. If you save to a calendar, expand <strong>Dates to save</strong> to review the next five dates. Each becomes a separate one-day event.</li>
+</ol>
+<p>Robin replenishes the upcoming dates while it’s running and connected. It pauses on conflicts. To switch between Gregorian and lunar dates after linking, create a new item and check for duplicates. <strong>Deleting a linked birthday or anniversary affects the entire series, including past dates.</strong></p>
+<h3>Choose which dates to highlight</h3>
+<p>Right-click the note and choose <strong>Dates &amp; Holidays…</strong>. Toggle lunar dates, 15 traditional festivals, 24 solar terms, public holidays and make-up workdays. Choose Notes, Week or the mini calendar. The labels stay in Robin without creating events. Solar terms use Beijing dates for 1901–2100. Mainland China holiday and make-up workday schedules cover 2025–2027.</p>
 </section><section id="en-5"><h2><span>05</span>Find, finish or restore an item</h2><p>When is that draft due? Right-click the note, choose <strong>All Items…</strong> and search for “draft”. You can also search by column or imported calendar name.</p>
 <figure class="shot library"><button class="zoom" aria-label="Enlarge image"><img loading="lazy" src="Docs/Images/library-en.png" alt="All Items. Switch between Pending, Ended and Done at the top"></button><figcaption>All Items. Switch between Pending, Ended and Done at the top</figcaption></figure>
 <p>Click the circle beside an item on the note or in the list. To bring it back, click it again under <strong>Done</strong>.</p>
-<p>You can check off deadlines and events created in Robin. Completion stays on this Mac.</p>
+<p>You can check off deadlines and events created in Robin. Each occurrence can be completed separately. Completion stays on this Mac.</p>
 <h3>Deleted something by mistake?</h3>
 <p><strong>You have 10 seconds per item.</strong> Click <strong>Undo</strong> at the bottom of Week, or right-click the note and choose <strong>Undo Delete</strong> with the item’s title.</p>
 <p>Deleted several? In Week or All Items, press <strong>⌘Z</strong> repeatedly to restore pending deletions, newest first.</p>
@@ -543,15 +612,17 @@ main details.help{background:#f1f3ef;border:0;border-radius:12px;padding:13px 18
 <li><strong>To delete</strong>, save or cancel any draft in Week. Select an editable item and press <strong>Delete</strong> or <strong>Fn + Delete</strong>. For special dates, confirm deletion of the entire series.</li>
 <li><strong>When time runs out</strong>, Robin also removes linked items from their original calendars. If you quit, Robin waits for pending deletions to finish.</li>
 </ul>
-</section><section id="en-6"><h2><span>06</span>Give each column a name</h2><p>Right-click the note and choose <strong>Note Columns…</strong>. Type a name and pick a color. The note, Week and All Items update together.</p>
+</section><section id="en-6"><h2><span>06</span>Name the columns and set keyword rules</h2><p>Right-click the note and choose <strong>Note Columns…</strong>. Type a name and pick a color. The note, Week and All Items update together.</p>
 <figure class="shot columns"><button class="zoom" aria-label="Enlarge image"><img loading="lazy" src="Docs/Images/columns-en.png" alt="Projects in lavender for the first column and Personal in mint for the second"></button><figcaption>Projects in lavender for the first column and Personal in mint for the second</figcaption></figure>
 <ul>
 <li>Leave a name blank to follow the current language. Custom names stay as typed.</li>
 <li><strong>Reset</strong> restores the column’s name and color. Your plans stay in place.</li>
 </ul>
+<p>Want reports in the first column and runs in the second? Under <strong>Automatic column rules</strong>, enter “report, review” in the first field and “run, gym” in the second. Choose <strong>Apply Rules</strong>. Use each keyword in only one column.</p>
+<p>Manual choices come first. Robin then tries the longest matching keyword in the title, its built-in rules and the source calendar. Birthdays and anniversaries always use the second column. Rules can change the displayed column of existing items without moving them between calendars. New items default to the column’s destination, so check where they’ll go before saving.</p>
 </section><section id="en-7"><h2><span>07</span>Connect Mac calendars (optional)</h2><p>Keeping everything on this Mac? You can skip this chapter.</p>
 <p><strong>Tests used simulated accounts.</strong> We haven’t verified permissions, reads, writes or sync across devices with real accounts.</p>
-<p>Saving, dragging or deleting a linked item changes its original calendar.</p>
+<p>Saving, dragging or deleting a linked item changes its original calendar. Try a separate test calendar first. Add, edit and delete one sample and check each change on your other device.</p>
 <h3>1. Allow access</h3>
 <ol>
 <li>Right-click the note and choose <strong>Connect Mac Calendars…</strong>. Opening settings won’t request permission.</li>
@@ -591,9 +662,13 @@ main details.help{background:#f1f3ef;border:0;border-radius:12px;padding:13px 18
 <li><strong>Save to</strong> overrides the default for one new item. Robin otherwise uses your current column’s settings from when you opened the draft. Check the destination beside Save.</li>
 </ul>
 <p>Changing columns or defaults won’t move existing items.</p>
+<h3>Check the connection</h3>
+<p>Open <strong>Calendars &amp; Save Locations…</strong> to see available accounts, the last read time and any write issues. <strong>Last read</strong> tells you when Robin read Mac Calendar. Your calendar account handles sync to other devices. A hidden calendar can still receive new items, so check the destination for each column.</p>
+<h3>Did an all-day event get an extra day?</h3>
+<p>Select the calendar under <strong>Calendars to Show</strong>. Under <strong>Older all-day items</strong>, click <strong>Check dates</strong>. This read-only check covers eligible items linked to Robin in the selected writable calendars. Click <strong>Review…</strong> to compare dates. Confirm each correction individually and leave intentional extensions alone.</p>
 <h3>Can’t find or edit an event?</h3>
 <ul>
-<li><strong>Invitations.</strong> Turn on <strong>Show invitations from others</strong>. Edit invitations, imported recurring events and other read-only items in the original calendar.</li>
+<li><strong>Invitations.</strong> Turn on <strong>Show invitations from others</strong>. You can edit some imported series directly. Check invitations, read-only events and complex recurrence rules in the original calendar.</li>
 <li><strong>Older plans.</strong> Open the date in Week. Search covers loaded data only, usually the past 30 days, today, the next 90 days and dates in view.</li>
 <li><strong>Unexpected column.</strong> Robin uses your manual choice first, then title rules, then the default beside the calendar.</li>
 </ul>
@@ -608,7 +683,7 @@ main details.help{background:#f1f3ef;border:0;border-radius:12px;padding:13px 18
 </section><section id="en-8"><h2><span>08</span>Choose a background for Week</h2><p>Right-click the note and choose <strong>Week &amp; Note Appearance…</strong>. Pick one of 12 illustrations or <strong>Solid blue-gray</strong>. Robin remembers your choice.</p>
 <figure class="shot appearance"><button class="zoom" aria-label="Enlarge image"><img loading="lazy" src="Docs/Images/appearance-en.png" alt="Winter Cabin in Week. The slider below controls the note’s opacity"></button><figcaption>Winter Cabin in Week. The slider below controls the note’s opacity</figcaption></figure>
 <p>Try <strong>Notes Opacity</strong> at 86% to let your desktop peek through. Click <strong>Reset</strong> for a solid note. Week stays opaque.</p>
-</section><section id="en-9"><h2><span>09</span>Give Robin a Santa hat</h2><p>All scheduling features work without skins. For a little holiday cheer, download <code>Christmas.robinskin</code> separately. You can use it offline without the skin’s source code.</p>
+</section><section id="en-9"><h2><span>09</span>Give Robin a Santa hat</h2><p>All scheduling features work without skins. For a little holiday cheer, download <a href="https://github.com/ChezEmily/Robin/releases/download/v1.0.0/Christmas.robinskin"><code>Christmas.robinskin</code></a> separately. You can use it offline without the skin’s source code.</p>
 <ol>
 <li>Right-click the note and choose <strong>Skins… → Import Skin…</strong>.</li>
 <li>Select <code>Christmas.robinskin</code>. The skin appears right away and stays after a restart.</li>
@@ -684,25 +759,32 @@ main details.help{background:#f1f3ef;border:0;border-radius:12px;padding:13px 18
 <li>Commercial use and sales are allowed. <strong>You can’t distribute a modified Robin as closed-source software.</strong> Keep it under GPL version 3 only. Retain required notices and describe and date your changes.</li>
 <li>When sharing a compiled app, provide its complete corresponding source as the license requires. Credit doesn’t imply endorsement by Chez Emily.</li>
 </ul>
-</section><section id="en-12"><h2><span>12</span>Back up, update or uninstall</h2><h3>Back up local plans</h3>
+</section><section id="en-12"><h2><span>12</span>Back up, update or uninstall</h2><h3>Back up and restore in 1.1.0</h3>
+<ol>
+<li>Right-click the note. Choose <strong>Back Up &amp; Restore… → Back Up Now</strong>, then <strong>Show in Finder</strong>. Copy the file somewhere safe. The original is in <code>RobinDesktop/Backups/</code>.</li>
+<li>To restore, click <strong>Choose Backup…</strong>. Pick a Robin backup or a copy of <code>deadlines.json</code> from 1.0.0. Review the new, changed, identical and skipped records. If available, choose whether to restore your columns and date preferences.</li>
+<li>Matching items use the backup versions. Robin keeps extra items on this Mac unless you explicitly choose to remove them. Click <strong>Restore…</strong> and confirm. Robin first saves a safety copy of your current local data with a name beginning with <code>Before-Restore-</code>.</li>
+</ol>
+<p>Backups include local items, their repeat rules, individual changes and completion, plus column and date preferences. They exclude external events, accounts and skins. Restoring affects local items only. It can’t bring back deleted calendar events. Files are unencrypted and may contain meeting links. Keep them private.</p>
+<h3>Back up the whole folder before updating (including 1.0.0)</h3>
 <ol>
 <li>Click the bird and choose <strong>Open Data Folder</strong>. Leave Finder open. Choose <strong>Quit Robin</strong> and wait for the bird to disappear.</li>
 <li>In Finder, <a href="https://support.apple.com/en-us/102650">press ⌘↑ to go up one folder</a>. Select the entire <code>RobinDesktop</code> folder and press <strong>⌘C</strong>.</li>
 <li>Somewhere safe outside the app and source folders, create a folder named for today’s date. Open it and press <strong>⌘V</strong>.</li>
 </ol>
-<p>Keep backups private. They may contain meeting links. Preferences, calendar accounts and personal music are stored separately.</p>
+<p>Keep the folder private. It can contain links to calendar events and meetings. Preferences are in <code>local.chezemily.robin</code>. Calendar accounts and personal music are stored separately.</p>
 <p>Inside the folder, <code>deadlines.json</code> holds your plans. Later saves keep the previous version in <code>deadlines.backup.json</code>.</p>
 <h3>Switch versions</h3>
-<p>Early test builds and the personal edition have separate data. Back them up separately. Robin won’t import them automatically.</p>
+<p>Robin 1.1.0 uses the same <code>~/Library/Application Support/RobinDesktop/</code> folder as 1.0.0. No import is usually needed. Once you save repeating or lunar rules, older builds may be unable to read the new data. Keep your pre-update copy. Data from early test builds and the personal edition stays separate.</p>
 <ol>
 <li>Back up and quit the old app. Unzip the new version in an empty folder. Follow <a href="#en-1">Chapter 1</a> and keep the old app and backup.</li>
-<li>Open one version at a time. Check <strong>About Robin…</strong>, your plans and your calendar destinations.</li>
+<li>Open one version at a time. Check <strong>About Robin…</strong>, your plans and your calendar destinations. macOS may ask you to grant access again.</li>
 <li>Missing records? Quit and keep the originals and backup intact. Avoid adding duplicates or overwriting files.</li>
 </ol>
 <h3>Uninstall</h3>
 <p>Back up and quit. In Finder, drag only <code>Robin Desktop.app</code> to the Trash. See <a href="https://support.apple.com/en-us/102610">Apple’s removal instructions</a>.</p>
 <p>Local records, preferences and calendar events remain. To revoke calendar access, see <a href="#en-7">Chapter 7</a>.</p>
-</section><details id="en-notes"><summary>First release notes</summary><h2>Robin 1.0.0 (1)</h2>
+</section><details id="en-notes"><summary>1.1.0 release notes</summary><h2>Robin 1.1.0 (101)</h2>
 <p><strong>Chez Emily</strong> · Mac with Apple silicon · macOS 14 or later</p>
 <h3>Which download do I need?</h3>
 <table>
@@ -715,29 +797,33 @@ main details.help{background:#f1f3ef;border:0;border-radius:12px;padding:13px 18
 <tbody>
 <tr>
 <td>Use Robin</td>
-<td><code>Robin-1.0.0-Source.zip</code></td>
+<td><a href="https://github.com/ChezEmily/Robin/releases/download/v1.1.0/Robin-1.1.0-Source.zip"><code>Robin-1.1.0-Source.zip</code></a></td>
 </tr>
 <tr>
 <td>Add Christmas decorations (optional)</td>
-<td><code>Christmas.robinskin</code></td>
+<td><a href="https://github.com/ChezEmily/Robin/releases/download/v1.0.0/Christmas.robinskin"><code>Christmas.robinskin</code></a></td>
 </tr>
 <tr>
 <td>Edit the Christmas skin (optional)</td>
-<td><code>Robin-Christmas-1.0.0-Source.zip</code></td>
+<td><a href="https://github.com/ChezEmily/Robin/releases/download/v1.0.0/Robin-Christmas-1.0.0-Source.zip"><code>Robin-Christmas-1.0.0-Source.zip</code></a></td>
 </tr>
 </tbody>
 </table>
 <p>If you trust the source, unzip the first file. Open the <code>Robin</code> folder, double-click <code>Start Here.html</code> and follow <a href="#en-1">chapter 1</a>.</p>
 <p><code>Build Robin.command</code> builds and signs Robin on your Mac. Apple hasn’t notarized it. No coding or paid developer membership required.</p>
-<h3>What can I do in Robin?</h3>
+<h3>What’s new in 1.1.0?</h3>
 <ul>
-<li><strong>Add a plan.</strong> Type in English or Chinese, or paste one meeting notice. Check the date, duration and place before saving.</li>
-<li><strong>Check the note.</strong> See three or seven days starting today. Name and color each column.</li>
-<li><strong>Plan your week.</strong> See five to nine days, filter by column and drag events to move or resize them.</li>
-<li><strong>Undo a deletion.</strong> Each time you delete an item, you have 10 seconds to click <strong>Undo</strong> at the bottom of Week.</li>
-<li><strong>Change the background.</strong> Pick a solid color or one of 12 illustrations.</li>
-<li><strong>Meet Miel.</strong> Choose <strong>About Robin…</strong> to see the studio cat.</li>
+<li><strong>Repeating events and deadlines.</strong> Try “Every Wednesday 2–4 PM Team meeting for 8 weeks”. Pick several weekdays, set an interval, choose an end date or count, and preview the dates.</li>
+<li><strong>Individual changes.</strong> When available, edit or delete one occurrence, this and future events, or the whole series. Completion is per occurrence on this Mac. Each deletion has a 10-second undo window. Press <strong>⌘Z</strong> repeatedly to undo several.</li>
+<li><strong>Lunar birthdays and anniversaries.</strong> Preview the next Gregorian date. Robin writes the next five dates to an external calendar as separate one-day events. It replenishes them while running and connected, pausing on conflicts.</li>
+<li><strong>Dates &amp; Holidays.</strong> Choose where to see lunar dates, 15 traditional festivals, 24 solar terms, public holidays and make-up workdays across Notes, Week and the mini calendar.</li>
+<li><strong>Column keywords.</strong> Set rules for each column. Manual choices take priority. Existing items stay in their original calendars.</li>
+<li><strong>Calendar status.</strong> See the available accounts, hidden save destinations and the last time Robin read Mac Calendar.</li>
+<li><strong>Local backup and restore.</strong> Preview the changes. Robin takes a safety copy before restoring and keeps local-only additions by default.</li>
 </ul>
+<h3>Updating and fixing all-day events</h3>
+<p>Before upgrading from 1.0.0, follow <a href="#en-12">chapter 12</a> to quit Robin and back up the entire <code>RobinDesktop</code> folder. Robin 1.1.0 reuses that data. Once you save repeating or lunar rules, older builds may be unable to read the new file. Keep your pre-update copy.</p>
+<p>This release fixes a bug that could add an extra day to all-day events. In <strong>Calendars &amp; Save Locations… → Older all-day items</strong>, run a read-only check of eligible linked records. Compare the intended and current dates before confirming any change to the original calendar.</p>
 <h3>Calendars are optional</h3>
 <p>Both columns save in Robin on this Mac by default. Grant access to choose a writable calendar for each column, or just one new item.</p>
 <p>Robin works with On My Mac, iCloud and Google calendars set up on your Mac.</p>
@@ -746,21 +832,19 @@ main details.help{background:#f1f3ef;border:0;border-radius:12px;padding:13px 18
 <li><strong>Saving, moving or deleting a linked event changes the original calendar.</strong></li>
 <li>Meeting links can include passcodes. Check who can see them before sharing.</li>
 <li>You can’t save to read-only, subscribed or system birthday calendars.</li>
-<li>Edit invitations and imported recurring events in the original calendar.</li>
-<li>Robin loads recent and upcoming events plus the dates you’re viewing.</li>
+<li>Robin can edit some imported series. Check invitations, read-only items and complex recurrence rules in the original calendar.</li>
+<li>Deleting a linked birthday or anniversary affects the entire series, including past dates. Check the confirmation carefully.</li>
 </ul>
 <p><strong>Screenshots and tests use sample data.</strong> We haven’t tested real calendar access, edits, cross-device sync or permissions after re-signing the app.</p>
 <h3>Use the Christmas skin offline</h3>
 <p>Choose <strong>Skins… → Import Skin…</strong> and select <code>Christmas.robinskin</code>. You can turn it off or remove it. Robin remembers your choice after you quit.</p>
 <p>All nine stickers start silent. You can choose a local audio file for each. No music is included.</p>
-<h3>Dates and backups</h3>
+<h3>Dates and storage</h3>
 <ul>
-<li>Birthdays and anniversaries repeat yearly on the Gregorian calendar. Lunar dates are for reference.</li>
-<li>Mainland China holiday and workday schedules cover 2025–2027. Check official notices for days off.</li>
-<li>Robin estimates Qingming dates on your Mac from the Sun’s position for 2025–2040.</li>
-<li>Early test builds and the personal edition keep separate data and settings. See <a href="#en-12">chapter 12</a> to back up before updating.</li>
-<li>Local items are in <code>~/Library/Application Support/RobinDesktop/</code>.</li>
-<li>Preferences are stored separately in <code>local.chezemily.robin</code>.</li>
+<li>Lunar day 30 falls back to day 29 in a short month. A missing leap month falls back to its regular month.</li>
+<li>Solar terms use Beijing dates for 1901–2100. Mainland China holiday and make-up workday schedules cover 2025–2027. Check official notices for days off.</li>
+<li>Local records are in <code>~/Library/Application Support/RobinDesktop/</code>. Preferences are in <code>local.chezemily.robin</code>.</li>
+<li>In-app backups include local items, their repeat rules, exceptions and completion, plus column and date preferences. They exclude linked calendar events, accounts and skins. Keep the files private. They’re unencrypted and can include meeting links.</li>
 </ul>
 <h3>License and credits</h3>
 <p>Copyright © 2026 Chez Emily · <strong>GPL-3.0-only</strong> · Modification and commercial use welcome</p>
@@ -780,7 +864,7 @@ main details.help{background:#f1f3ef;border:0;border-radius:12px;padding:13px 18
 <p>Robin checks and copies the file locally. Importing runs no scripts and requires no network or calendar access.</p>
 <p>Copies live in <code>~/Library/Application Support/RobinDesktop/Skins/</code>. Robin uses the default look if the selected skin can’t load at startup.</p>
 </details>
-    <footer>© 2026 Chez Emily　·　Robin 1.0.0　·　GPL-3.0-only　 <a href="#top">Back to top ↑</a></footer></main></div></div><dialog><button aria-label="关闭 / Close">×</button><img alt=""></dialog>
+    <footer>© 2026 Chez Emily　·　Robin 1.1.0　·　GPL-3.0-only　 <a href="#top">Back to top ↑</a></footer></main></div></div><dialog><button aria-label="关闭 / Close">×</button><img alt=""></dialog>
 <script>
 const qs=s=>document.querySelector(s), all=s=>Array.from(document.querySelectorAll(s));
 const popup=qs("dialog"), picture=qs("dialog img"), narrow=matchMedia("(max-width:850px)");

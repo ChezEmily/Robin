@@ -8,7 +8,9 @@
 
 ## Which file do I need?
 
-Download just **`Robin-1.0.0-Source.zip`**. The helper inside builds the app on your Mac.
+Download [`Robin-1.1.0-Source.zip`](https://github.com/ChezEmily/Robin/releases/download/v1.1.0/Robin-1.1.0-Source.zip). The helper inside builds the app on your Mac.
+
+**Updating from 1.0.0?** Follow [chapter 12](Docs/Guide.en.md) to quit Robin and back up the whole `RobinDesktop` folder first. Robin 1.1.0 reuses your data and calendar settings.
 
 You don’t need to write code, install the full Xcode app or pay for a developer membership.
 
@@ -37,14 +39,22 @@ Click **Week**. In this example, there’s a two-hour gap before the park run. D
 
 ![Sample week with a design review ending at 3:30 pm and a park run at 5:30 pm](Docs/Images/week-en.png)
 
+## A meeting every week?
+
+Choose **New → Examples** or type “Every Wednesday 2–4 PM Team meeting for 8 weeks”. Open **Repeat** to check the dates before saving. For a one-time change, drag the block and choose **This Event Only**. You can also change **This and Future Events** or the **Entire Series**.
+
+Try “Every Friday 5 PM submit report” for a repeating deadline or “Lunar 8/15 Mom’s birthday” to preview the next Gregorian date. For a lunar birthday in an external calendar, Robin adds the next five dates as separate one-day events and replenishes them while running and connected.
+
 ## Make it yours
 
 Click the bird in the menu bar or right-click the note.
 
-- **Note Columns…** lets you rename and recolor each column.
+- **Note Columns…** lets you rename and recolor columns and assign items by keyword.
+- **Dates & Holidays…** lets you show lunar dates, festivals, solar terms and days off in each view.
+- **Back Up & Restore…** saves local items, columns and date preferences. Preview changes before restoring. Backups are unencrypted and exclude external calendar events.
 - **Week & Note Appearance…** offers a solid background and 12 illustrations.
 - **语言 / Language** lets you choose Simplified Chinese, English or the system language.
-- Fancy a Santa hat? Download `Christmas.robinskin` separately. Choose **Skins… → Import Skin…** and select the file. [Skin guide](Docs/Skins.md)
+- Fancy a Santa hat? Download [`Christmas.robinskin`](https://github.com/ChezEmily/Robin/releases/download/v1.0.0/Christmas.robinskin) separately. Choose **Skins… → Import Skin…** and select the file. [Skin guide](Docs/Skins.md)
 
 ## Do I need to connect a calendar?
 
@@ -52,7 +62,7 @@ You can keep everything on this Mac. Want to save Work to iCloud and keep Life l
 
 Right-click the note and choose **Connect Mac Calendars…**. Click **Connect Mac Calendars** in the window, grant access and choose where each column saves.
 
-**Saving, moving or deleting a linked event changes the original calendar.** Tests used simulated calendars. See chapter 7 of the guide before connecting.
+**Saving, moving or deleting a linked event changes the original calendar.** Settings shows when Robin last read Mac Calendar. Your calendar provider handles sync between devices. This release was tested with simulated accounts. Try a separate test calendar first. See [chapter 7](Docs/Guide.en.md).
 
 ## Can I change the code?
 
