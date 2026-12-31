@@ -14,8 +14,8 @@ import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 INDEX = "Tools/PublicFiles.txt"
-VERSION = "1.0.0"
-BUILD = "1"
+VERSION = "1.1.0"
+BUILD = "101"
 COPYRIGHT = "Copyright © 2026 Chez Emily"
 ARCHIVE = f"Robin-{VERSION}-Source.zip"
 APP_ARCHIVE = f"Robin-{VERSION}-Mac-local.zip"

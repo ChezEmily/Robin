@@ -40,10 +40,10 @@ enum RecognitionLabels {
         // PhraseTime
         case "通知较长，请只保留一场会议的日期和时间。":
             return "The notice is long. Keep only the date and time for one meeting."
-        case "这是农历日期，请换算为公历后再填写。":
-            return "Convert the lunar date to a Gregorian date before entering it."
-        case "识别到重复安排，只能预览单次，请确认具体日期。":
-            return "This event repeats. Previewing one occurrence only. Check the date."
+        case "请核对农历月日，每次只填写一个日期。":
+            return "Check the lunar month and day. Enter one date at a time."
+        case PhraseTime.repeatReview:
+            return "No repeat rule was applied. Check the first date, repeat frequency and end condition."
         case "日期范围不明确，请指定哪一天。":
             return "The date range is unclear. Choose a specific day."
         case "通知时区与本地时间不同或不明确，请换算后填写。":

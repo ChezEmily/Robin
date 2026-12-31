@@ -26,7 +26,7 @@ struct EventClassification {
         return result
     }
 
-    static func area(for title: String) -> ItemArea? { forTitle(title).suggestedArea }
+    static func area(for title: String) -> ItemArea? { ColumnRules.match(title) ?? forTitle(title).suggestedArea }
 
     private static func classify(_ title: String) -> Self {
         let name = title.folding(options: [.widthInsensitive, .caseInsensitive],
@@ -74,5 +74,77 @@ struct EventClassification {
             area = nil
         }
         return Self(suggestedArea: area, anniversary: false, deadlineHint: due)
+    }
+}
+
+import os
+
+/// User-supplied column rules. Matching is local, literal, and independent of
+/// the column names. Names can be translated or changed without remapping data.
+struct ColumnRules: Equatable, Codable, Sendable {
+    var first: [String] = []
+    var second: [String] = []
+    static let key = "columns.rules.v1"
+
+    private struct Matcher: Sendable {
+        let rules: ColumnRules
+        let matches: [(String, ItemArea, NSRegularExpression?)]
+        init(_ value: ColumnRules) {
+            rules = value
+            matches = (value.first.map { ($0, ItemArea.work) } + value.second.map { ($0, ItemArea.life) })
+                .map { word, area in
+                    let normalized = ColumnRules.fold(word)
+                    let escaped = NSRegularExpression.escapedPattern(for: normalized)
+                    let latin = normalized.contains { $0.isASCII && $0.isLetter }
+                    let pattern = latin ? try? NSRegularExpression(pattern: "(?<![a-z])" + escaped + "(?![a-z])") : nil
+                    return (normalized, area, pattern)
+                }
+                .sorted { $0.0.count > $1.0.count }
+        }
+    }
+
+    private static let storage = OSAllocatedUnfairLock(initialState: Matcher(ColumnRules()))
+    static var current: Self { storage.withLock { $0.rules } }
+    static func fold(_ text: String) -> String {
+        text.folding(options: [.caseInsensitive, .widthInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+    static func split(_ text: String) -> [String] {
+        var seen = Set<String>()
+        return text.components(separatedBy: CharacterSet(charactersIn: ",，、;；\n\r"))
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty && seen.insert(fold($0)).inserted }
+    }
+    var issue: String? {
+        let both = first + second
+        if first.count > 100 || second.count > 100 || both.contains(where: { $0.count > 64 || Self.fold($0).isEmpty }) {
+            return L("每栏最多 100 个关键词，每个不超过 64 个字。", "Use up to 100 keywords per column and 64 characters per keyword.")
+        }
+        if Set(both.map(Self.fold)).count != both.count {
+            return L("两栏不能使用相同的关键词。", "A keyword can belong to only one column.")
+        }
+        return nil
+    }
+    func save(_ defaults: UserDefaults) {
+        guard issue == nil, let data = try? JSONEncoder().encode(self) else { return }
+        defaults.set(data, forKey: Self.key)
+        let matcher = Matcher(self)
+        Self.storage.withLock { $0 = matcher }
+    }
+    static func load(_ defaults: UserDefaults) {
+        let value = defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(Self.self, from: $0) } ?? Self()
+        let matcher = Matcher(value.issue == nil ? value : Self())
+        storage.withLock { $0 = matcher }
+    }
+    static func match(_ title: String) -> ItemArea? {
+        let entries = storage.withLock { $0.matches }
+        guard !entries.isEmpty else { return nil }
+        let text = fold(title)
+        let range = NSRange(text.startIndex..., in: text)
+        for (word, area, expression) in entries where text.contains(word) {
+            if let expression, expression.firstMatch(in: text, range: range) == nil { continue }
+            return area
+        }
+        return nil
     }
 }

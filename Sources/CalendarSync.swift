@@ -2,12 +2,13 @@
 import Foundation
 import EventKit
 
-/// Only an explicit save or completed schedule drag can call the writer.
-/// A refresh, login, or change to the set of calendars never creates an event.
+/// Only a verified linked lunar series may extend its five-date horizon
+/// automatically. All other writes require a user action.
 enum CalendarWriteError: String, Error, LocalizedError {
     case unavailable = "目标日历不可用，请检查账户和日历的写入权限。"
     case missing = "原日历事件已移走或已删除。未新建副本，请先核对原日历。"
     case changed = "原日历事件已在别处更改。为避免覆盖，请先核对日历中的内容。"
+    case recurrence = "请核对首次日期、重复星期和结束条件。若原系列已更改，请刷新日历后再试。"
     case duplicate = "目标日历已有同名、同时的事件。为避免重复，没有再新建。"
     case denied = "请允许「知更（Robin）」完全访问日历，再到「日历」刷新。"
     case failed = "请检查账户和连接，核对原日历后重试。"
@@ -17,6 +18,7 @@ enum CalendarWriteError: String, Error, LocalizedError {
         case .unavailable: return L(rawValue, "Check that the account is connected and the destination calendar is writable.")
         case .missing: return L(rawValue, "The original event was moved or deleted. Check its calendar. No copy was created.")
         case .changed: return L(rawValue, "The event changed elsewhere. Review it in the original calendar before saving.")
+        case .recurrence: return L(rawValue, "Check the first date, weekdays and end settings. Refresh if the original series changed.")
         case .duplicate: return L(rawValue, "An event with this title and time already exists in the selected calendar. No copy was created.")
         case .denied: return L(rawValue, "Allow Robin full calendar access, then refresh Calendars.")
         case .failed: return L(rawValue, "Check your account and connection. Review the original calendar before trying again.")
@@ -164,7 +166,7 @@ extension SystemCalendarReader: CalendarReconciling {
                     let query = self.store.predicateForEvents(withStart: link.lastStart.addingTimeInterval(-60),
                         end: link.lastStart.addingTimeInterval(60), calendars: [calendar])
                     return self.store.events(matching: query).contains { event in
-                        guard let start = event.startDate, let end = event.endDate else { return true }
+                        guard let start = event.startDate, let end = event.robinEnd else { return true }
                         return start == link.lastStart || end == link.lastEnd || event.title == link.lastTitle
                     }
                 })
@@ -185,7 +187,7 @@ extension SystemCalendarReader: CalendarReconciling {
               event.calendar?.calendarIdentifier == link.calendarID, event.refresh(),
               authorization == .fullAccess, let owner = event.calendar,
               owner.calendarIdentifier == link.calendarID, let choice = Self.choice(for: owner),
-              let start = event.startDate, let end = event.endDate,
+              let start = event.startDate, let end = event.robinEnd,
               !event.hasRecurrenceRules, !event.isDetached, !event.hasAttendees,
               event.organizer?.isCurrentUser != false, event.status != .canceled,
               event.calendarItemExternalIdentifier == uid else { return .uncertain }
@@ -292,19 +294,12 @@ extension MemoCalendarLink {
         guard lastSpecial != nil else {
             return !hasRecurrenceRules && rules.isEmpty && occurrence == nil ? .thisEvent : nil
         }
-        // Annual entries are created with exactly one unbounded yearly rule.
-        // Some calendar providers spell out the month/day of the first date.
-        let parts = Calendar(identifier: .gregorian).dateComponents([.month, .day], from: lastStart)
-        func matches(_ values: [NSNumber]?, _ expected: Int?) -> Bool {
-            guard let values, !values.isEmpty else { return true }
-            return values.count == 1 && values.first?.intValue == expected
-        }
+        // Only a single, unbounded annual rule may be changed as a whole.
+        // Reuse the import guard: YEARLY with BYMONTHDAY alone can designate
+        // several dates every year, even if its first date matches exactly.
         guard hasAnnualMarker, hasRecurrenceRules, occurrence == lastStart,
               rules.count == 1, let rule = rules.first,
-              rule.frequency == .yearly, rule.interval == 1, rule.recurrenceEnd == nil,
-              rule.daysOfTheWeek?.isEmpty != false, rule.weeksOfTheYear?.isEmpty != false,
-              rule.daysOfTheYear?.isEmpty != false, rule.setPositions?.isEmpty != false,
-              matches(rule.monthsOfTheYear, parts.month), matches(rule.daysOfTheMonth, parts.day)
+              RepeatRule(eventKit: rule, start: lastStart) == RepeatRule(frequency: .yearly)
         else { return nil }
         return .futureEvents
     }
@@ -328,10 +323,18 @@ extension SystemCalendarReader: CalendarDeleting {
 
     private func removeLinkedEvent(_ item: DeadlineItem) throws {
         guard authorization == .fullAccess else { throw CalendarDeleteError.denied }
+        if item.repeatInstance != nil {
+            try removeRepeating(item)
+            return
+        }
+        if item.lunar != nil || item.lunarLinks != nil {
+            try removeLunarEvents(item)
+            return
+        }
         let deletion = try item.isExternal ? CalendarDeletion(imported: item) : CalendarDeletion(item)
         let link = deletion.link
         guard let calendar = store.calendar(withIdentifier: link.calendarID),
-              Self.choice(for: calendar)?.writable == true else { throw CalendarDeleteError.unavailable }
+              Self.choice(for: calendar)?.canWrite == true else { throw CalendarDeleteError.unavailable }
         // calendarItem(withIdentifier:) returns the first occurrence of a series.
         guard let event = store.calendarItem(withIdentifier: link.eventID) as? EKEvent else {
             throw CalendarDeleteError.missing
@@ -341,7 +344,7 @@ extension SystemCalendarReader: CalendarDeleting {
         guard authorization == .fullAccess else { throw CalendarDeleteError.denied }
         guard owner.calendarIdentifier == link.calendarID else { throw CalendarDeleteError.changed }
         guard let choice = Self.choice(for: owner),
-              let start = event.startDate, let end = event.endDate else { throw CalendarDeleteError.missing }
+              let start = event.startDate, let end = event.robinEnd else { throw CalendarDeleteError.missing }
         let observed = CalendarOccurrence(calendar: choice, uid: event.calendarItemIdentifier,
             occurrence: event.hasRecurrenceRules || event.isDetached ? event.occurrenceDate : nil,
             title: event.title ?? "", start: start, end: end, allDay: event.isAllDay,
@@ -412,7 +415,7 @@ enum CalendarMeeting {
     }
 }
 
-private extension MeetingDetails {
+extension MeetingDetails {
     // Keep the link on a separate line so it remains tappable on a phone.
     var calendarNotes: String? {
         let number = meetingID.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -456,6 +459,7 @@ struct CalendarDraft {
               changes.allDay != true || changes.end != nil else { return nil }
         var item = original
         item.title = name
+        item.repeatRule = changes.repeatRule
         item.due = changes.due
         item.end = changes.end
         item.allDay = changes.allDay == true ? true : nil
@@ -523,7 +527,7 @@ enum CalendarMerge {
             guard row.origin == .linked, let link = row.calendarLink, link.lastSpecial == nil else { return true }
             return !series.contains(where: link.matches)
         }
-        let links = visibleLocal.compactMap { $0.origin == .linked ? $0.calendarLink : nil }
+        let links = visibleLocal.filter { $0.origin == .linked }.flatMap(\.calendarLinks)
         return visibleLocal + remote.filter { item in
             guard let other = item.calendarLink else { return true }
             return !links.contains { $0.matches(other) }
@@ -533,6 +537,18 @@ enum CalendarMerge {
     static func ingest(_ local: DeadlineItem, from events: [DeadlineItem]) -> DeadlineItem {
         guard local.origin == .linked, local.syncEnabled, local.syncIssue == nil,
               let link = local.calendarLink else { return local }
+        if local.lunar != nil {
+            for event in events {
+                guard let other = event.calendarLink, let saved = local.calendarLinks.first(where: { $0.matches(other) }) else { continue }
+                if !saved.matchesLunarContent(other) || event.importedSeries == true ||
+                    (saved.externalID?.isEmpty == false && saved.externalID != other.externalID) {
+                    var stale = local
+                    stale.syncIssue = CalendarWriteError.changed.rawValue
+                    return stale
+                }
+            }
+            return local
+        }
         // Do not silently rebind a local record to a different remote identity
         // before the user opens a delete confirmation. Instances of one series
         // share the same calendar item ID.
@@ -552,12 +568,18 @@ enum CalendarMerge {
             guard snapshot.lastAllDay,
                   c.dateComponents(parts, from: snapshot.lastStart) == c.dateComponents(parts, from: link.lastStart)
             else { return local }
+            // A longer all-day event cannot safely define this birthday.
+            guard let day = c.dateInterval(of: .day, for: snapshot.lastStart),
+                  day.start == snapshot.lastStart && day.end == snapshot.lastEnd else { return local }
             snapshot.lastStart = link.lastStart
             snapshot.lastEnd = link.lastEnd
             snapshot.lastSpecial = kind
             updated.title = CalendarDraft.untag(snapshot.lastTitle, prefix: "【\(kind.rawValue)】")
         } else {
             guard snapshot.lastStart < snapshot.lastEnd else { return local }
+            // Keep the old intended duration intact until the user reviews
+            // the possible 1.0 extra day. No implicit calendar corrections.
+            if AllDayCandidate.isExtraDay(intended: link, observed: snapshot) { return local }
             updated.due = snapshot.lastStart
             // A phone edit may change an event's type. A one-minute DDL may
             // also be renamed without keeping its marker in the new title.
@@ -574,6 +596,7 @@ enum CalendarMerge {
             updated.meeting = found.meeting
             if found.meeting != nil { updated.shareMeeting = true }
         }
+        if snapshot.lastAllDay { snapshot.correctedAllDay = link.correctedAllDay }
         updated.calendarLink = snapshot
         return updated
     }
@@ -595,9 +618,11 @@ extension SystemCalendarReader: CalendarWriting {
 
     private func saveEvent(_ item: DeadlineItem) throws -> MemoCalendarLink {
         guard authorization == .fullAccess else { throw CalendarWriteError.denied }
+        guard item.lunar == nil, item.lunarLinks == nil, item.repeatInstance == nil,
+              item.repeatRule == nil || item.special == nil else { throw CalendarWriteError.changed }
         guard item.syncEnabled, let target = item.targetID,
               let calendar = store.calendar(withIdentifier: target),
-              calendar.allowsContentModifications, Self.choice(for: calendar)?.writable == true
+              calendar.allowsContentModifications, Self.choice(for: calendar)?.canWrite == true
         else { throw CalendarWriteError.unavailable }
         if item.isExternal {
             guard let link = item.calendarLink, !link.eventID.isEmpty,
@@ -620,43 +645,48 @@ extension SystemCalendarReader: CalendarWriting {
             }
             // Revalidate only the event the person explicitly chose to edit.
             // A calendar change may arrive while the form is open.
-            guard let existing = previous, existing.refresh(),
+            guard let existing = previous, existing.calendar?.calendarIdentifier == target, existing.refresh(),
                   existing.calendar?.calendarIdentifier == target,
                   existing.status != .canceled else { throw CalendarWriteError.missing }
             guard !existing.isDetached, !existing.hasAttendees, existing.organizer?.isCurrentUser != false,
                   let checkedSpan = link.mutationSpan(hasRecurrenceRules: existing.hasRecurrenceRules,
                       occurrence: existing.hasRecurrenceRules ? existing.occurrenceDate : nil,
                       rules: existing.recurrenceRules ?? []),
-                  let start = existing.startDate, let end = existing.endDate
+                  let start = existing.startDate, let end = existing.robinEnd
             else { throw CalendarWriteError.changed }
             let observed = MemoCalendarLink(calendarID: target, eventID: existing.calendarItemIdentifier,
                 externalID: existing.calendarItemExternalIdentifier, lastTitle: existing.title ?? "",
                 lastStart: start, lastEnd: end, lastAllDay: existing.isAllDay, lastSpecial: link.lastSpecial)
             guard item.isExternal ? link.allowsImportedUpdate(observed) : link.allowsLinkedUpdate(observed)
             else { throw CalendarWriteError.changed }
-            if link.hasSameContent(as: plan.snapshot(calendarID: target, eventID: "", externalID: nil)) { return link }
+            if item.repeatRule == nil, link.hasSameContent(as: plan.snapshot(calendarID: target, eventID: "", externalID: nil)) { return link }
             event = existing
-            span = checkedSpan
+            span = item.repeatRule == nil ? checkedSpan : .futureEvents
         } else {
             guard !item.isExternal else { throw CalendarWriteError.missing }
             // A previous save could have reached EventKit before the confirmation
             // was recorded locally. Never adopt or overwrite a lookalike event.
             let query = store.predicateForEvents(withStart: plan.start, end: plan.end, calendars: [calendar])
             if store.events(matching: query).contains(where: {
-                $0.status != .canceled && $0.title == plan.title && $0.startDate == plan.start && $0.endDate == plan.end
+                $0.status != .canceled && $0.title == plan.title && $0.startDate == plan.start && $0.robinEnd == plan.end
             }) { throw CalendarWriteError.duplicate }
             event = EKEvent(eventStore: store)
-            span = plan.special == nil ? .thisEvent : .futureEvents
+            span = plan.special == nil && item.repeatRule == nil ? .thisEvent : .futureEvents
             event.calendar = calendar
             // Edits and drags never replace existing calendar notes or locations.
             if let location = plan.location { event.location = location }
             if let notes = plan.notes { event.notes = notes }
         }
         if item.calendarLink?.lastTitle != plan.title { event.title = plan.title }
-        event.isAllDay = plan.allDay
-        event.startDate = plan.start
-        event.endDate = plan.end
-        if plan.special != nil && item.calendarLink == nil {
+        event.setRobinDates(start: plan.start, end: plan.end, allDay: plan.allDay)
+        if let rule = item.repeatRule {
+            var c = Calendar(identifier: .gregorian)
+            if !plan.allDay, let zone = event.timeZone { c.timeZone = zone }
+            guard let native = try? rule.eventKitRule(start: plan.start, allDay: plan.allDay, calendar: c)
+            else { throw CalendarWriteError.recurrence }
+            event.addRecurrenceRule(native)
+            guard event.hasRecurrenceRules else { throw CalendarWriteError.recurrence }
+        } else if plan.special != nil && item.calendarLink == nil {
             event.addRecurrenceRule(EKRecurrenceRule(recurrenceWith: .yearly, interval: 1, end: nil))
         }
         if !item.isExternal, plan.free, calendar.supportedEventAvailabilities.contains(.free) {
@@ -666,8 +696,117 @@ extension SystemCalendarReader: CalendarWriting {
             event.availability = .busy
         }
         guard authorization == .fullAccess else { throw CalendarWriteError.denied }
+        guard !plan.allDay || (event.isAllDay && event.startDate == plan.start && event.robinEnd == plan.end)
+        else { throw CalendarWriteError.failed }
         try store.save(event, span: span, commit: true)
-        return plan.snapshot(calendarID: target, eventID: event.calendarItemIdentifier,
-                             externalID: event.calendarItemExternalIdentifier)
+        var saved = plan.snapshot(calendarID: target, eventID: event.calendarItemIdentifier,
+                                  externalID: event.calendarItemExternalIdentifier)
+        if plan.allDay && !item.isExternal { saved.correctedAllDay = true }
+        return saved
+    }
+}
+
+// A historical check is limited to linked records from the local document.
+// Even an exact match may be an intentional edit, so never write on a scan.
+struct AllDayCandidate: Identifiable, Equatable {
+    let item: DeadlineItem
+    let observed: MemoCalendarLink
+    var id: UUID { item.id }
+
+    static func isExtraDay(intended: MemoCalendarLink, observed: MemoCalendarLink) -> Bool {
+        let cal = Calendar(identifier: .gregorian)
+        guard intended.correctedAllDay != true, intended.lunarTimeZone == nil,
+              intended.lastAllDay, observed.lastAllDay,
+              !intended.calendarID.isEmpty, intended.calendarID == observed.calendarID,
+              !intended.eventID.isEmpty, intended.eventID == observed.eventID,
+              intended.externalID == observed.externalID, intended.lastTitle == observed.lastTitle,
+              intended.lastStart == observed.lastStart, intended.lastStart < intended.lastEnd,
+              cal.startOfDay(for: intended.lastStart) == intended.lastStart,
+              cal.startOfDay(for: intended.lastEnd) == intended.lastEnd,
+              let day = cal.dateInterval(of: .day, for: intended.lastEnd) else { return false }
+        return observed.lastEnd == day.end
+    }
+
+    static func canCheck(_ item: DeadlineItem) -> Bool {
+        guard item.origin == .linked, item.syncEnabled, item.allDay == true, item.calendarRemoved != true,
+              item.repeatRule == nil, item.lunar == nil, item.lunarLinks == nil,
+              let link = item.calendarLink, link.lastAllDay, link.correctedAllDay != true,
+              item.targetID == link.calendarID, link.lastSpecial == item.special,
+              !link.lastTitle.isEmpty, link.lastStart < link.lastEnd else { return false }
+        return item.special != nil ? link.hasAnnualMarker : item.due == link.lastStart && item.end == link.lastEnd
+    }
+
+    func mutationSpan(occurrence: Date?, rules: [EKRecurrenceRule], recurring: Bool) -> EKSpan? {
+        guard Self.canCheck(item), let saved = item.calendarLink,
+              Self.isExtraDay(intended: saved, observed: observed) else { return nil }
+        return saved.mutationSpan(hasRecurrenceRules: recurring, occurrence: occurrence, rules: rules)
+    }
+}
+
+protocol CalendarDayChecking {
+    func checkDays(_ items: [DeadlineItem],
+                   completion: @escaping @MainActor ([AllDayCandidate], Int) -> Void)
+    func shortenExtraDay(_ candidate: AllDayCandidate,
+                         completion: @escaping @MainActor (Result<Void, CalendarWriteError>) -> Void)
+}
+
+extension SystemCalendarReader: CalendarDayChecking {
+    private func checkedDay(_ item: DeadlineItem) throws -> (EKEvent, AllDayCandidate?, EKSpan?) {
+        guard authorization == .fullAccess, AllDayCandidate.canCheck(item), let link = item.calendarLink,
+              let event = store.calendarItem(withIdentifier: link.eventID) as? EKEvent,
+              event.calendar?.calendarIdentifier == link.calendarID, event.refresh(),
+              authorization == .fullAccess, let owner = event.calendar, owner.calendarIdentifier == link.calendarID,
+              Self.choice(for: owner)?.canWrite == true, event.calendarItemIdentifier == link.eventID,
+              event.status != .canceled, !event.hasAttendees, event.organizer?.isCurrentUser != false,
+              event.isAllDay, !event.isDetached, event.startDate == link.lastStart, let end = event.robinEnd,
+              event.calendarItemExternalIdentifier == link.externalID, event.title == link.lastTitle
+        else { throw CalendarWriteError.changed }
+        guard end != link.lastEnd else { return (event, nil, nil) }
+        var observed = link
+        observed.lastEnd = end
+        let found = AllDayCandidate(item: item, observed: observed)
+        guard let span = found.mutationSpan(occurrence: event.hasRecurrenceRules ? event.occurrenceDate : nil,
+                                           rules: event.recurrenceRules ?? [], recurring: event.hasRecurrenceRules)
+        else { throw CalendarWriteError.changed }
+        return (event, found, span)
+    }
+
+    func checkDays(_ items: [DeadlineItem],
+                   completion: @escaping @MainActor ([AllDayCandidate], Int) -> Void) {
+        queue.async {
+            var candidates = [AllDayCandidate]()
+            var skipped = 0
+            for item in items {
+                guard self.authorization == .fullAccess else { skipped += 1; break }
+                do {
+                    if let found = try self.checkedDay(item).1 { candidates.append(found) }
+                } catch { skipped += 1 }
+            }
+            let result = (candidates, skipped)
+            DispatchQueue.main.async { completion(result.0, result.1) }
+        }
+    }
+
+    func shortenExtraDay(_ candidate: AllDayCandidate,
+                         completion: @escaping @MainActor (Result<Void, CalendarWriteError>) -> Void) {
+        queue.async {
+            let result: Result<Void, CalendarWriteError>
+            do {
+                let (event, found, scope) = try self.checkedDay(candidate.item)
+                guard found == candidate, let scope, let intended = candidate.item.calendarLink
+                else { throw CalendarWriteError.changed }
+                // Preserve DTSTART, title, recurrence, notes and all alarms.
+                event.endDate = intended.lastEnd.addingTimeInterval(-1)
+                guard event.isAllDay, event.startDate == intended.lastStart,
+                      event.robinEnd == intended.lastEnd else { throw CalendarWriteError.failed }
+                guard self.authorization == .fullAccess else { throw CalendarWriteError.denied }
+                try self.store.save(event, span: scope, commit: true)
+                result = .success(())
+            } catch {
+                self.store.reset()
+                result = .failure((error as? CalendarWriteError) ?? .failed)
+            }
+            DispatchQueue.main.async { completion(result) }
+        }
     }
 }

@@ -81,6 +81,7 @@ struct WeekSidebar: View {
         let today = cal.isDate(date, inSameDayAs: now)
         let chosen = cal.isDate(date, inSameDayAs: selected)
         let sameMonth = cal.isDate(date, equalTo: selected, toGranularity: .month)
+        let info = ChineseDay(date, on: .month)
         let fill = today ? WeekInk.red : chosen ? WeekInk.blue : Color.clear
         let normal = sameMonth || visible ? WeekInk.ink : WeekInk.soft.opacity(0.48)
         let text = today ? .white : chosen ? Color(red: 0.06, green: 0.15, blue: 0.23) : normal
@@ -90,8 +91,15 @@ struct WeekSidebar: View {
                 .monospacedDigit().foregroundStyle(text)
                 .frame(width: 23, height: 23)
                 .background(fill, in: Circle())
+                .overlay(alignment: .bottomTrailing) {
+                    if info.hasOccasion || info.isWork || info.isRest {
+                        Circle().fill(info.hasFestival || info.isWork ? WeekInk.orange : WeekInk.green)
+                            .frame(width: 4, height: 4)
+                    }
+                }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .help(info.detailLabel)
         .accessibilityLabel(FormDates.date.string(from: date) + (today ? L(" 今天", " Today") : ""))
         .accessibilityHint(L("从这一天开始显示周历", "Start the week view on this day"))
         .accessibilityAddTraits(chosen ? [.isSelected] : [])
@@ -171,7 +179,7 @@ struct WeekSidebar: View {
         let weekday = AppLanguage.isEnglish
             ? selected.formatted(.dateTime.weekday(.abbreviated).locale(AppLanguage.locale))
             : "周" + weekdays[(cal.component(.weekday, from: selected)+5)%7]
-        let chinese = ChineseDay(selected)
+        let chinese = ChineseDay(selected, on: .month)
         let date = AppLanguage.isEnglish
             ? selected.formatted(.dateTime.month(.abbreviated).day().locale(AppLanguage.locale))
             : "\(cal.component(.month, from: selected)) 月 \(cal.component(.day, from: selected)) 日"
@@ -189,8 +197,8 @@ struct WeekSidebar: View {
                     .accessibilityLabel(L("\(count) 项", count == 1 ? "1 item" : "\(count) items"))
             }.font(.system(size: 13, weight: .semibold))
             HStack(spacing: 5) {
-                Text(L("农历", "") + chinese.lunarLabel).foregroundStyle(WeekInk.soft)
-                if let name = chinese.holidayLabel { Text(name).foregroundStyle(WeekInk.orange) }
+                if !chinese.lunarLabel.isEmpty { Text(L("农历", "") + chinese.lunarLabel).foregroundStyle(WeekInk.soft) }
+                if let name = chinese.occasionLabel(compact: true) { Text(name).foregroundStyle(WeekInk.orange) }
                 if !chinese.shiftLabel.isEmpty {
                     Text(chinese.shiftLabel).foregroundStyle(chinese.isWork ? WeekInk.orange : WeekInk.green)
                 }

@@ -403,7 +403,7 @@ struct WeekView: View {
 
     private func dayLabel(_ day: WeekDay, column: CGFloat) -> some View {
         let index = (cal.component(.weekday, from: day.date) + 5) % 7
-        let chinese = ChineseDay(day.date)
+        let chinese = ChineseDay(day.date, on: .week)
         let active = cal.isDate(day.date, inSameDayAs: now)
         let tag = chinese.shiftLabel
         let weekdays = AppLanguage.isEnglish
@@ -422,8 +422,8 @@ struct WeekView: View {
                         .background(active ? WeekInk.red : Color.clear, in: Circle())
                 }
                 HStack(spacing: 3) {
-                    Text(chinese.holidayLabel ?? chinese.lunarLabel)
-                        .foregroundStyle(chinese.holiday != nil ? WeekInk.orange : WeekInk.soft)
+                    Text(chinese.occasionLabel(compact: column < 105) ?? chinese.lunarLabel)
+                        .foregroundStyle(chinese.hasFestival ? WeekInk.orange : (chinese.hasOccasion ? WeekInk.green : WeekInk.soft))
                     if !tag.isEmpty { Text(tag).foregroundStyle(chinese.isWork ? WeekInk.orange : WeekInk.green) }
                 }.lineLimit(1).font(.system(size: 11)).minimumScaleFactor(0.75)
             }.frame(maxWidth: .infinity, minHeight: 57).contentShape(Rectangle())
@@ -514,6 +514,7 @@ struct WeekView: View {
                             } else if item.displayDeadline {
                                 DeadlineFlag()
                             }
+                            if item.repeatInstance != nil { Image(systemName: item.isRepeatException ? "repeat.1" : "repeat").font(.system(size: 10)) }
                             Text(verbatim: item.displayTitle).lineLimit(1)
                         }.font(.system(size: 11.5, weight: .medium))
                             .padding(.horizontal, 5).frame(maxWidth: .infinity, minHeight: 20, alignment: .leading)
@@ -988,6 +989,7 @@ private struct WeekEventTile: View {
                     } else if WeekInk.showsDeadlineFlag(item) {
                         DeadlineFlag()
                     }
+                    if item.repeatInstance != nil && width > 65 { Image(systemName: item.isRepeatException ? "repeat.1" : "repeat").font(.system(size: 10)) }
                     if !item.isPlan && width >= 116 {
                         Text(clock).monospacedDigit().fixedSize()
                     }

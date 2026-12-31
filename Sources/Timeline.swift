@@ -42,7 +42,7 @@ struct Agenda {
             return $0.due < $1.due
         }
         // Read-only historical events should not make the local overdue count grow forever.
-        overdue = open.filter { !$0.isPlan && !$0.isExternal && $0.special == nil && $0.due < now }.count
+        overdue = open.filter { !$0.isPlan && (!$0.isExternal || $0.managedOccurrence == true) && $0.special == nil && $0.due < now }.count
         let count = Self.dayCount(expanded: expanded)
         days = (0..<count).map { i in
             let date = cal.date(byAdding: .day, value: i, to: today)!
@@ -69,7 +69,7 @@ struct Agenda {
                 rows.sort { rank($0) < rank($1) }
             }
             return AgendaDay(date: date, number: cal.component(.day, from: date), label: label,
-                             isToday: date == today, rows: rows, chinese: ChineseDay(date))
+                             isToday: date == today, rows: rows, chinese: ChineseDay(date, on: .note))
         }
         let m1 = cal.component(.month, from: today)
         let m2 = cal.component(.month, from: days.last!.date)
@@ -251,7 +251,7 @@ struct Timeline: View {
     private func dayLabel(_ day: AgendaDay) -> some View {
         let d = day.chinese
         let flag = d.shiftLabel
-        let note = d.holidayLabel ?? d.lunarLabel
+        let note = d.occasionLabel(compact: true) ?? d.lunarLabel
         return Button { act(.add(day.date)) } label: {
             VStack(alignment: wide ? .leading : .center, spacing: 1) {
                 HStack(alignment: .lastTextBaseline, spacing: 3) {
@@ -263,8 +263,8 @@ struct Timeline: View {
                 }
                 HStack(spacing: 3) {
                     Text(wide ? d.lunarLabel : note)
-                        .foregroundStyle(!wide && d.holidayLabel != nil ? warm : secondary.opacity(0.9))
-                    if wide, let holiday = d.holidayLabel { Text(holiday).foregroundStyle(warm) }
+                        .foregroundStyle(!wide && d.occasionLabel(compact: true) != nil ? warm : secondary.opacity(0.9))
+                    if wide, let holiday = d.occasionLabel(compact: true) { Text(holiday).foregroundStyle(warm) }
                     if !wide && !flag.isEmpty { badge(flag, work: d.isWork) }
                 }.font(.system(size: 11)).lineLimit(1).minimumScaleFactor(0.81)
             }.frame(maxWidth: .infinity, alignment: wide ? .leading : .center)
@@ -291,7 +291,7 @@ struct Timeline: View {
                     .font(.system(size: 13)).foregroundStyle(WeekInk.pink)
                     .frame(width: 19, height: 22)
             }.help(L("查看", "View ") + special.displayName).accessibilityLabel(special.displayName)
-        } else if item.isExternal {
+        } else if item.isExternal && item.managedOccurrence != true {
             Button { act(.edit(item)) } label: {
                 Image(systemName: "calendar").font(.system(size: 12)).foregroundStyle(WeekInk.accent(item))
                     .frame(width: 19, height: 22)
@@ -313,7 +313,7 @@ struct Timeline: View {
         guard let end = item.end else {
             if item.isPointReminder { return L("提醒 ", "Reminder ") + clock(item.due) }
             if let special = item.displaySpecial { return L("纪念日 ", special.displayName + " ") + clock(item.due) }
-            return (item.due < agenda.now && !item.isExternal ? L("已过期 ", "Overdue ") : L("截止 ", "Due ")) + clock(item.due)
+            return (item.due < agenda.now && (!item.isExternal || item.managedOccurrence == true) ? L("已过期 ", "Overdue ") : L("截止 ", "Due ")) + clock(item.due)
         }
         if item.allDay == true { return L("全天", "All day") }
         let tomorrow = c.date(byAdding: .day, value: 1, to: day.date)!
@@ -345,7 +345,7 @@ struct Timeline: View {
     private func row(_ item: DeadlineItem, day: AgendaDay, more: Int = 0) -> some View {
         let detail = focusedDay != nil
         let across = wide && !detail
-        let overdue = !item.isPlan && !item.isExternal && item.due < agenda.now
+        let overdue = !item.isPlan && (!item.isExternal || item.managedOccurrence == true) && item.due < agenda.now
         let finished = (item.end ?? .distantFuture) <= agenda.now
         let tint = overdue ? late : WeekInk.accent(item)
         let title = Text(verbatim: item.displayTitle)
@@ -354,6 +354,9 @@ struct Timeline: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         let time = HStack(spacing: 3) {
             if WeekInk.showsDeadlineFlag(item) { DeadlineFlag(size: detail ? 10 : 9) }
+            if item.repeatInstance != nil {
+                Image(systemName: item.isRepeatException ? "repeat.1" : "repeat").font(.system(size: 9)).foregroundStyle(tint)
+            }
             Text(timeLabel(item, on: day))
                 .font(.system(size: detail ? 12.5 : 11.5).monospacedDigit())
                 .foregroundStyle(tint).lineLimit(1).minimumScaleFactor(0.74)

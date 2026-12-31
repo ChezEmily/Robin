@@ -4,6 +4,24 @@ import Combine
 import EventKit
 import CryptoKit
 
+// Robin uses an exclusive end. On modern macOS, EventKit
+// includes the whole civil day containing an all-day end date (Apple TN3130).
+// Translate only at the EventKit boundary, including reads used for identity
+// checks. Calendar intervals keep 23- and 25-hour days intact.
+extension EKEvent {
+    var robinEnd: Date? {
+        guard let end = endDate else { return nil }
+        guard isAllDay else { return end }
+        return Calendar(identifier: .gregorian).dateInterval(of: .day, for: end)?.end
+    }
+
+    func setRobinDates(start: Date, end: Date, allDay: Bool) {
+        isAllDay = allDay
+        startDate = start
+        endDate = allDay ? end.addingTimeInterval(-1) : end
+    }
+}
+
 /// Plain values only. All EventKit objects stay with the reader that fetched them.
 struct CalendarChoice: Identifiable, Equatable {
     let id: String
@@ -49,6 +67,18 @@ struct CalendarOccurrence: Equatable {
     var hasRecurrenceRules = false
     var meeting: MeetingDetails?
 
+    var repeatRule: RepeatRule?
+    var repeatInstance: RepeatInstance?
+
+    var editableRepeat: Bool {
+        guard let instance = repeatInstance, let occurrence, occurrence == instance.date,
+              end > start, calendar.canWrite, !eventID.isEmpty,
+              !cancelled, !declined, organizedByMe != false, !hasAttendees,
+              instance.detached == isDetached else { return false }
+        return isDetached || (hasRecurrenceRules && repeatRule != nil &&
+            instance.masterID == eventID && instance.masterStart != nil && instance.masterEnd != nil)
+    }
+
     var editable: Bool {
         end > start && calendar.canWrite && !eventID.isEmpty &&
         !cancelled && !declined && organizedByMe != false && !hasAttendees &&
@@ -66,7 +96,7 @@ struct CalendarOccurrence: Equatable {
                 if events[first] != event { eligible.remove(id) }
             } else {
                 seen[id] = index
-                if event.editable { eligible.insert(id) }
+                if event.editable || event.editableRepeat { eligible.insert(id) }
             }
         }
         return eligible
@@ -104,6 +134,10 @@ struct CalendarOccurrence: Equatable {
                                    source: e.calendar.title, allDay: e.allDay)
             row.importedSeries = e.hasRecurrenceRules || e.isDetached || e.occurrence != nil ? true : nil
             row.special = kind
+            if kind == nil {
+                row.repeatRule = e.repeatRule
+                row.repeatInstance = e.repeatInstance
+            }
             row.meeting = e.meeting
             row.shareMeeting = true
             row.fallbackArea = e.calendar.defaultArea
@@ -116,8 +150,27 @@ struct CalendarOccurrence: Equatable {
     }
 }
 
+/// Only the opaque IDs of Robin-created series are stored. Their titles,
+/// occurrence dates and meeting links stay in the calendar.
+struct CalendarSeriesID: Codable, Hashable {
+    let calendarID: String
+    let sourceID: String
+    let eventID: String
+    let externalID: String?
+
+    func matches(calendar: CalendarChoice, event: String, uid: String?, detached: Bool) -> Bool {
+        guard calendar.id == calendarID, calendar.sourceID == sourceID,
+              !calendar.subscription, !calendar.birthdaySource,
+              !eventID.isEmpty, !event.isEmpty else { return false }
+        if externalID?.isEmpty == false && externalID != uid { return false }
+        return eventID == event || (detached && externalID?.isEmpty == false && externalID == uid)
+    }
+}
+
 protocol CalendarReading {
     var authorization: EKAuthorizationStatus { get }
+    func read(windows: [DateInterval], selected: Set<String>, managed: Set<CalendarSeriesID>,
+              then completion: @escaping @MainActor ([CalendarChoice], [CalendarOccurrence]) -> Void)
     func invalidateConnection()
     func request(_ completion: @escaping @MainActor (String?) -> Void)
     func read(windows: [DateInterval], selected: Set<String>,
@@ -126,6 +179,10 @@ protocol CalendarReading {
 
 extension CalendarReading {
     func invalidateConnection() {}
+    func read(windows: [DateInterval], selected: Set<String>, managed: Set<CalendarSeriesID>,
+              then completion: @escaping @MainActor ([CalendarChoice], [CalendarOccurrence]) -> Void) {
+        read(windows: windows, selected: selected, then: completion)
+    }
 }
 
 final class SystemCalendarReader: CalendarReading {
@@ -169,7 +226,33 @@ final class SystemCalendarReader: CalendarReading {
                               subscription: subscription)
     }
 
+    func occurrence(_ event: EKEvent, calendar: CalendarChoice, masters: inout [String: RepeatMaster]) -> CalendarOccurrence? {
+        guard let calendarID = event.calendar?.calendarIdentifier, calendarID == calendar.id,
+              let start = event.startDate, let end = event.robinEnd else { return nil }
+        let ext = event.calendarItemExternalIdentifier
+        let key = (ext?.isEmpty == false ? ext : nil) ?? "\(calendarID)|\(event.calendarItemIdentifier)"
+        let occurrence = event.hasRecurrenceRules || event.isDetached ? (event.occurrenceDate ?? start) : nil
+        var row = CalendarOccurrence(calendar: calendar, uid: key, occurrence: occurrence,
+            title: event.title ?? "", start: start, end: end, allDay: event.isAllDay,
+            cancelled: event.status == .canceled,
+            declined: event.attendees?.contains { $0.isCurrentUser && $0.participantStatus == .declined } == true,
+            organizedByMe: event.organizer?.isCurrentUser,
+            eventID: event.calendarItemIdentifier, externalID: ext,
+            hasAttendees: event.hasAttendees, isDetached: event.isDetached,
+            hasRecurrenceRules: event.hasRecurrenceRules,
+            meeting: CalendarMeeting.read(location: event.location, notes: event.notes, url: event.url))
+        if occurrence != nil {
+            describeRepeat(&row, event: event, masters: &masters)
+        }
+        return row
+    }
+
     func read(windows: [DateInterval], selected: Set<String>,
+              then completion: @escaping @MainActor ([CalendarChoice], [CalendarOccurrence]) -> Void) {
+        read(windows: windows, selected: selected, managed: [], then: completion)
+    }
+
+    func read(windows: [DateInterval], selected: Set<String>, managed: Set<CalendarSeriesID>,
               then completion: @escaping @MainActor ([CalendarChoice], [CalendarOccurrence]) -> Void) {
         queue.async {
             guard self.authorization == .fullAccess else {
@@ -179,32 +262,33 @@ final class SystemCalendarReader: CalendarReading {
             let sources = self.store.calendars(for: .event)
             let choices = sources.compactMap(Self.choice(for:))
                 .sorted { ($0.account, $0.title, $0.id) < ($1.account, $1.title, $1.id) }
-            let enabledIDs = selected.intersection(choices.map(\.id))
+            let bySource = Dictionary(grouping: managed, by: \.calendarID)
+            let enabledIDs = Set(choices.compactMap { choice in
+                selected.contains(choice.id) || bySource[choice.id]?.contains(where: { $0.sourceID == choice.sourceID }) == true ? choice.id : nil
+            })
             let chosen = sources.filter { enabledIDs.contains($0.calendarIdentifier) }
-            let allowed = Dictionary(choices.filter { selected.contains($0.id) }.map { ($0.id, $0) },
+            let allowed = Dictionary(choices.filter { enabledIDs.contains($0.id) }.map { ($0.id, $0) },
                                      uniquingKeysWith: { first, _ in first })
             var events: [CalendarOccurrence] = []
+            var masters = [String: RepeatMaster]()
             // An empty calendar predicate can mean “all calendars”. Never issue it.
             if !chosen.isEmpty {
                 for span in windows {
                     guard self.isConnected else { break }
                     let query = self.store.predicateForEvents(withStart: span.start, end: span.end, calendars: chosen)
                     for event in self.store.events(matching: query) {
-                        guard let calendarID = event.calendar?.calendarIdentifier,
-                              let calendar = allowed[calendarID],
-                              let start = event.startDate, let end = event.endDate else { continue }
-                        let ext = event.calendarItemExternalIdentifier
-                        let key = (ext?.isEmpty == false ? ext : nil) ?? "\(calendarID)|\(event.calendarItemIdentifier)"
-                        let occurrence = event.hasRecurrenceRules || event.isDetached ? (event.occurrenceDate ?? start) : nil
-                        events.append(CalendarOccurrence(calendar: calendar, uid: key, occurrence: occurrence,
-                            title: event.title ?? "", start: start, end: end, allDay: event.isAllDay,
-                            cancelled: event.status == .canceled,
-                            declined: event.attendees?.contains { $0.isCurrentUser && $0.participantStatus == .declined } == true,
-                            organizedByMe: event.organizer?.isCurrentUser,
-                            eventID: event.calendarItemIdentifier, externalID: ext,
-                            hasAttendees: event.hasAttendees, isDetached: event.isDetached,
-                            hasRecurrenceRules: event.hasRecurrenceRules,
-                            meeting: CalendarMeeting.read(location: event.location, notes: event.notes, url: event.url)))
+                        guard self.isConnected else { break }
+                        guard let calendarID = event.calendar?.calendarIdentifier, let calendar = allowed[calendarID]
+                        else { continue }
+                        // In a hidden destination only inspect identities until a
+                        // record is known to belong to a Robin-created series.
+                        if !selected.contains(calendarID) {
+                            guard bySource[calendarID]?.contains(where: { reference in
+                                reference.matches(calendar: calendar, event: event.calendarItemIdentifier,
+                                                  uid: event.calendarItemExternalIdentifier, detached: event.isDetached)
+                            }) == true else { continue }
+                        }
+                        if let row = self.occurrence(event, calendar: calendar, masters: &masters) { events.append(row) }
                     }
                 }
             }
@@ -227,6 +311,8 @@ final class CalendarAccess: NSObject, ObservableObject {
     private let selectedKey = "calendars.selected.v1"
     private let invitesKey = "calendars.showInvitations"
     private let routesKey = "calendars.columnDestinations.v2"
+    private let seriesKey = "calendars.managedSeries.v1"
+    private var ownedSeries = Set<CalendarSeriesID>()
     private var visibleWindows = [DateInterval]()
     private var previousWindows = [DateInterval]()
     private var editableIDs = Set<UUID>()
@@ -236,6 +322,15 @@ final class CalendarAccess: NSObject, ObservableObject {
     private var pendingRefresh: Task<Void, Never>?
     var didChange: (() -> Void)?
     var didFinishRead: (() -> Void)?
+    var storedItems: () -> [DeadlineItem] = { [] }
+    var dayRepairCompleted: ((DeadlineItem) -> Void)?
+    var preventCalendarRepair: () -> Bool = { false }
+    @Published private(set) var lastRead: Date?
+    @Published private(set) var lastWriteIssue: String?
+    @Published private(set) var dayCandidates = [AllDayCandidate]()
+    @Published private(set) var dayCheckBusy = false
+    @Published private(set) var dayCheckNote: String?
+    private var dayCheckGeneration = 0
     private(set) var items = [DeadlineItem]()
     @Published private(set) var choices = [CalendarChoice]()
     @Published private(set) var selected: Set<String>
@@ -319,9 +414,12 @@ final class CalendarAccess: NSObject, ObservableObject {
     // may create an event. Never retry a failed update as an insertion.
     func destination(for draft: DeadlineItem, replacing saved: DeadlineItem?) -> SaveDestination {
         guard !draft.isExternal, draft.calendarLink == saved?.calendarLink,
+              draft.lunarLinks == saved?.lunarLinks, draft.lunar == nil || draft.special != nil,
+              draft.repeatRule == nil || draft.special == nil,
               draft.calendarRemoved != true, saved?.calendarRemoved != true else { return .unavailable }
         if let saved {
             guard draft.id == saved.id else { return .unavailable }
+            if saved.linked && (draft.lunar == nil) != (saved.lunar == nil) { return .unavailable }
             switch saved.origin {
             case .local: return draft.isLocal ? .local : .unavailable
             case .linked: guard draft.origin == .linked else { return .unavailable }
@@ -347,7 +445,11 @@ final class CalendarAccess: NSObject, ObservableObject {
         switch destination(for: item, replacing: item) {
         case .local: return true
         case .unavailable: return false
-        case .calendar: return (try? CalendarDeletion(item)) != nil && reader is CalendarDeleting
+        case .calendar:
+            if item.lunar != nil || item.lunarLinks != nil {
+                return (try? LunarBatch.validatedLinks(item))?.isEmpty == false && reader is CalendarDeleting
+            }
+            return (try? CalendarDeletion(item)) != nil && reader is CalendarDeleting
         }
     }
 
@@ -365,12 +467,50 @@ final class CalendarAccess: NSObject, ObservableObject {
         defaults.set(individualAreas, forKey: "calendars.eventAreas")
         recategorize()
     }
+    func isHiddenTarget(_ id: String) -> Bool {
+        !selected.contains(id) && targets.contains { $0.id == id }
+    }
+
+    func isOwnSeries(_ item: DeadlineItem) -> Bool {
+        guard item.isExternal, let link = item.calendarLink,
+              let calendar = choices.first(where: { $0.id == link.calendarID }) else { return false }
+        return ownedSeries.contains { $0.matches(calendar: calendar, event: link.eventID,
+                                                uid: link.externalID, detached: item.isRepeatException) }
+    }
+
+    private func updateManagedSeries(_ link: MemoCalendarLink, remove: Bool = false) {
+        guard !link.eventID.isEmpty, let calendar = choices.first(where: { $0.id == link.calendarID }) else { return }
+        ownedSeries = ownedSeries.filter { !($0.calendarID == calendar.id && $0.sourceID == calendar.sourceID &&
+                                             $0.eventID == link.eventID) }
+        if !remove {
+            ownedSeries.insert(CalendarSeriesID(calendarID: calendar.id, sourceID: calendar.sourceID,
+                                                eventID: link.eventID, externalID: link.externalID))
+        }
+        if let data = try? JSONEncoder().encode(ownedSeries) { defaults.set(data, forKey: seriesKey) }
+    }
+
+    private func areaKey(_ link: MemoCalendarLink) -> String {
+        "repeat:\(link.calendarID):\(link.eventID)"
+    }
+    func rememberSeriesArea(_ area: ItemArea, for link: MemoCalendarLink) {
+        guard !link.calendarID.isEmpty, !link.eventID.isEmpty else { return }
+        individualAreas[areaKey(link)] = area.rawValue
+        defaults.set(individualAreas, forKey: "calendars.eventAreas")
+    }
+
+    func refreshCompletions() { recategorize() }
+
     private func categorized(_ rows: [DeadlineItem]) -> [DeadlineItem] {
         let map = Dictionary(choices.map { ($0.id, area(for: $0)) }, uniquingKeysWith: { first, _ in first })
         return rows.map { event in
             var item = event
             item.fallbackArea = map[item.calendarLink?.calendarID ?? ""] ?? event.fallbackArea
-            item.manualArea = ItemArea(rawValue: individualAreas[item.id.uuidString] ?? "")
+            let series = item.repeatInstance == nil ? nil : item.calendarLink.flatMap { individualAreas[areaKey($0)] }
+            item.manualArea = ItemArea(rawValue: individualAreas[item.id.uuidString] ?? series ?? "")
+            if isOwnSeries(item) {
+                item.managedOccurrence = true
+                item.completedAt = defaults.object(forKey: "completion." + item.id.uuidString) as? Date
+            }
             return item
         }
     }
@@ -380,13 +520,16 @@ final class CalendarAccess: NSObject, ObservableObject {
         guard item.isExternal, reader?.authorization == .fullAccess, item.special == nil,
               let link = item.calendarLink, link.lastSpecial == nil,
               editableIDs.contains(item.id), !updating.contains(item.id),
-              selected.contains(link.calendarID), targets.contains(where: { $0.id == link.calendarID }) else { return false }
-        return items.contains { $0.id == item.id && $0.calendarLink == link && $0.special == nil }
+              selected.contains(link.calendarID) || isOwnSeries(item), targets.contains(where: { $0.id == link.calendarID }) else { return false }
+        return items.contains { $0.id == item.id && $0.calendarLink == link && $0.special == nil &&
+            $0.repeatRule == item.repeatRule && $0.repeatInstance == item.repeatInstance &&
+            $0.importedSeries == item.importedSeries && $0.meeting == item.meeting }
+
     }
 
     /// Called on an explicit editor save or completed schedule drag. The draft
     /// cannot choose another calendar, replace the identity, or create a copy.
-    func updateImported(_ original: DeadlineItem, changes: DeadlineItem,
+    func updateImported(_ original: DeadlineItem, changes: DeadlineItem, scope: RepeatScope? = nil,
                       completion: @escaping @MainActor (Result<MemoCalendarLink, CalendarWriteError>) -> Void) {
         guard reader?.authorization == .fullAccess else { completion(.failure(.denied)); return }
         guard let link = original.calendarLink, targets.contains(where: { $0.id == link.calendarID }),
@@ -395,13 +538,74 @@ final class CalendarAccess: NSObject, ObservableObject {
         guard let update = CalendarDraft.importedUpdate(original, changes: changes) else {
             completion(.failure(.failed)); return
         }
+        let repeatWriter = reader as? RepeatCalendarWriting
+        if original.repeatInstance != nil {
+            guard repeatWriter != nil, let scope, original.permits(scope, changingTo: update.repeatRule) else {
+                completion(.failure(.changed)); return
+            }
+        } else if scope != nil || original.importedSeries == true { completion(.failure(.changed)); return }
+        let owned = isOwnSeries(original)
         revision += 1
         updating.insert(original.id)
-        writer.write(update) { [weak self] result in
-            self?.updating.remove(original.id)
-            if case .success = result { self?.editableIDs.remove(original.id) }
-            self?.reload()
+        let done: @MainActor (Result<MemoCalendarLink, CalendarWriteError>) -> Void = { [weak self] result in
+            guard let self else { return }
+            updating.remove(original.id)
+            revision += 1
+            switch result {
+            case .success(let saved):
+                guard saved.calendarID == link.calendarID, !saved.eventID.isEmpty else {
+                    completion(.failure(.changed)); reload(); return
+                }
+                editableIDs.remove(original.id)
+                lastWriteIssue = nil
+                if owned {
+                    updateManagedSeries(saved)
+                    if scope == .series && saved.eventID != link.eventID { updateManagedSeries(link, remove: true) }
+                    if saved.eventID != link.eventID { rememberSeriesArea(original.area, for: saved) }
+                }
+            case .failure(let issue): lastWriteIssue = issue.rawValue
+            }
+            reload()
             completion(result)
+        }
+        if let scope, let repeatWriter {
+            repeatWriter.editRepeating(original, draft: update, scope: scope, completion: done)
+        } else {
+            writer.write(update, completion: done)
+        }
+    }
+
+    func publishLinks(_ item: DeadlineItem, now: Date = Date(), extending: Bool = false,
+                      completion: @escaping @MainActor (Result<[MemoCalendarLink], CalendarWriteError>) -> Void) {
+        guard item.lunar != nil else {
+            guard !extending, item.lunarLinks == nil else { completion(.failure(.changed)); return }
+            publish(item) { completion($0.map { [$0] }) }
+            return
+        }
+        guard reader?.authorization == .fullAccess else { completion(.failure(.denied)); return }
+        guard let writer = reader as? LunarCalendarWriting, !updating.contains(item.id),
+              targets.contains(where: { $0.id == item.targetID }) else { completion(.failure(.unavailable)); return }
+        let batch: LunarBatch
+        do { batch = try LunarBatch(item, now: now, extending: extending) }
+        catch { completion(.failure((error as? CalendarWriteError) ?? .changed)); return }
+        revision += 1
+        updating.insert(item.id)
+        writer.writeLunar(batch) { [weak self] outcome in
+            guard let self, updating.remove(item.id) != nil else { return }
+            revision += 1
+            switch outcome {
+            case .success(let links):
+                guard links.count == batch.entries.count + batch.history.count,
+                      Array(links.prefix(batch.history.count)) == batch.history,
+                      Set(links.map(\.eventID)).count == links.count,
+                      zip(links.dropFirst(batch.history.count), batch.entries).allSatisfy({ link, entry in
+                          !link.eventID.isEmpty && link.calendarID == batch.calendarID && link.hasSameContent(as: entry.snapshot)
+                      }) else { lastWriteIssue = CalendarWriteError.changed.rawValue; completion(.failure(.changed)); reload(); return }
+                lastWriteIssue = nil
+            case .failure(let issue): lastWriteIssue = issue.rawValue
+            }
+            completion(outcome)
+            reload()
         }
     }
 
@@ -409,6 +613,8 @@ final class CalendarAccess: NSObject, ObservableObject {
                  completion: @escaping @MainActor (Result<MemoCalendarLink, CalendarWriteError>) -> Void) {
         guard reader?.authorization == .fullAccess else { completion(.failure(.denied)); return }
         guard !item.isExternal, item.syncEnabled, item.calendarRemoved != true,
+              item.lunar == nil, item.lunarLinks == nil, item.repeatInstance == nil,
+              item.repeatRule == nil || item.special == nil,
               item.calendarLink == nil || item.origin == .linked, let target = item.targetID,
               targets.contains(where: { $0.id == target }),
               item.calendarLink == nil || item.calendarLink?.calendarID == target,
@@ -416,13 +622,25 @@ final class CalendarAccess: NSObject, ObservableObject {
         else { completion(.failure(.unavailable)); return }
         revision += 1
         writer.write(item) { [weak self] outcome in
-            self?.revision += 1
-            if case .success(let link) = outcome, link.calendarID != target || link.eventID.isEmpty {
-                completion(.failure(.changed))
-            } else {
-                completion(outcome)
+            guard let self else { return }
+            revision += 1
+            switch outcome {
+            case .success(let link):
+                guard link.calendarID == target, !link.eventID.isEmpty else {
+                    lastWriteIssue = CalendarWriteError.changed.rawValue
+                    completion(.failure(.changed))
+                    reload()
+                    return
+                }
+                lastWriteIssue = nil
+                if item.repeatRule != nil {
+                    updateManagedSeries(link)
+                    rememberSeriesArea(item.area, for: link)
+                }
+            case .failure(let issue): lastWriteIssue = issue.rawValue
             }
-            self?.reload()
+            completion(outcome)
+            reload()
         }
     }
 
@@ -447,6 +665,14 @@ final class CalendarAccess: NSObject, ObservableObject {
     func deleteLinked(_ item: DeadlineItem,
                       completion: @escaping @MainActor (Result<Void, CalendarDeleteError>) -> Void) {
         guard reader?.authorization == .fullAccess else { completion(.failure(.denied)); return }
+        if item.lunar != nil || item.lunarLinks != nil {
+            guard let link = item.calendarLink, !updating.contains(item.id),
+                  (try? LunarBatch.validatedLinks(item))?.isEmpty == false else {
+                completion(.failure(.changed)); return
+            }
+            commitDeletion(item, link: link, completion: completion)
+            return
+        }
         guard let deletion = try? CalendarDeletion(item), !updating.contains(item.id) else {
             completion(.failure(.changed)); return
         }
@@ -458,7 +684,18 @@ final class CalendarAccess: NSObject, ObservableObject {
     func deleteImported(_ item: DeadlineItem,
                         completion: @escaping @MainActor (Result<Void, CalendarDeleteError>) -> Void) {
         guard reader?.authorization == .fullAccess else { completion(.failure(.denied)); return }
-        guard canEditImported(item), let deletion = try? CalendarDeletion(imported: item),
+        if item.repeatInstance != nil {
+            var expected = item
+            expected.deletionScope = nil
+            guard let scope = item.deletionScope, item.permits(scope, changingTo: item.repeatRule),
+                  let link = item.calendarLink, canEditImported(item),
+                  items.filter({ $0.id == item.id }) == [expected] else {
+                completion(.failure(.changed)); return
+            }
+            commitDeletion(item, link: link, completion: completion)
+            return
+        }
+        guard canEditImported(item), item.importedSeries != true, let deletion = try? CalendarDeletion(imported: item),
               items.filter({ $0.calendarLink.map(deletion.link.matches) == true }) == [item] else {
             completion(.failure(.changed)); return
         }
@@ -476,10 +713,16 @@ final class CalendarAccess: NSObject, ObservableObject {
             // Reject reads started before the delete committed, including ones
             // started by EventKit's own change notification during the write.
             revision += 1
+            if case .failure(let issue) = result { lastWriteIssue = issue.rawValue }
             if case .success = result {
+                lastWriteIssue = nil
+                if isOwnSeries(item) && (item.deletionScope == .series || item.repeatInstance == nil) {
+                    updateManagedSeries(link, remove: true)
+                }
                 let remaining = items.filter { row in
+                    if item.repeatInstance != nil { return !item.deletionAffects(row) }
                     guard let other = row.calendarLink else { return true }
-                    return other.calendarID != link.calendarID || other.eventID != link.eventID
+                    return !item.calendarLinks.contains { $0.calendarID == other.calendarID && $0.eventID == other.eventID }
                 }
                 replace(remaining, editable: editableIDs.intersection(remaining.map(\.id)))
             }
@@ -503,6 +746,8 @@ final class CalendarAccess: NSObject, ObservableObject {
         individualAreas = defaults.dictionary(forKey: "calendars.eventAreas") as? [String:String] ?? [:]
         routes = defaults.dictionary(forKey: routesKey) as? [String: String] ?? [:]
         permission = reader?.authorization ?? .restricted
+        if let data = defaults.data(forKey: seriesKey),
+           let references = try? JSONDecoder().decode(Set<CalendarSeriesID>.self, from: data) { ownedSeries = references }
         super.init()
         if !localOnly { observeChanges() }
     }
@@ -536,6 +781,9 @@ final class CalendarAccess: NSObject, ObservableObject {
         selected = []
         previousWindows = []
         status = .disconnected
+        lastRead = nil
+        lastWriteIssue = nil
+        resetDayCheck()
         replace([])
     }
 
@@ -574,6 +822,7 @@ final class CalendarAccess: NSObject, ObservableObject {
         let newIDs = ids.intersection(choices.map(\.id))
         guard newIDs != selected else { return }
         selected = newIDs
+        resetDayCheck()
         defaults.set(newIDs.sorted(), forKey: selectedKey)
         invalidate()
     }
@@ -647,6 +896,8 @@ final class CalendarAccess: NSObject, ObservableObject {
         let auth = reader.authorization
         if permission != auth { permission = auth }
         guard auth == .fullAccess else {
+            resetDayCheck()
+            lastRead = nil
             revision += 1
             previousWindows = []
             if !choices.isEmpty { choices = [] }
@@ -671,7 +922,7 @@ final class CalendarAccess: NSObject, ObservableObject {
         revision += 1
         let stamp = revision
         status = .refreshing
-        reader.read(windows: windows, selected: selected) { [weak self] options, events in
+        reader.read(windows: windows, selected: selected, managed: ownedSeries) { [weak self] options, events in
             guard let self, revision == stamp else { return }
             guard reader.authorization == .fullAccess else { reload(); return }
             // Do not infer visibility or a default destination from account
@@ -680,15 +931,104 @@ final class CalendarAccess: NSObject, ObservableObject {
             let options = options.filter { !$0.id.isEmpty && counts[$0.id]?.count == 1 }
             if choices != options { choices = options }
             let enabled = selected.intersection(options.map(\.id))
-            let output = CalendarOccurrence.visible(events, selected: enabled, onlyMine: onlyMine)
+            let granted = Dictionary(uniqueKeysWithValues: options.map { ($0.id, $0) })
+            let permitted = events.filter { row in
+                guard granted[row.calendar.id] == row.calendar else { return false }
+                return enabled.contains(row.calendar.id) || self.ownedSeries.contains {
+                    $0.matches(calendar: row.calendar, event: row.eventID, uid: row.externalID, detached: row.isDetached)
+                }
+            }
+            let output = CalendarOccurrence.visible(permitted, selected: Set(granted.keys), onlyMine: onlyMine)
+            lastRead = Date()
             if enabled.isEmpty {
                 status = options.isEmpty ? .empty : (selected.isEmpty ? .selectionNeeded : .selectionMissing)
             } else {
                 status = .loaded(enabled.count, output.count)
             }
-            let eligible = CalendarOccurrence.editableIDs(in: events)
+            let eligible = CalendarOccurrence.editableIDs(in: permitted)
             replace(categorized(output), editable: eligible.intersection(output.map(\.id)))
             didFinishRead?()
+        }
+    }
+}
+
+extension CalendarAccess {
+    private func resetDayCheck() {
+        dayCheckGeneration += 1
+        dayCandidates.removeAll()
+        dayCheckBusy = false
+        dayCheckNote = nil
+    }
+
+    private func legacyRows() -> [DeadlineItem] {
+        let rows = storedItems()
+        let enabled = selected.intersection(targets.map(\.id))
+        let byID = Dictionary(grouping: rows.flatMap(\.calendarLinks), by: \.eventID)
+        return rows.filter { item in
+            guard let link = item.calendarLink, enabled.contains(link.calendarID),
+                  byID[link.eventID]?.count == 1, !updating.contains(item.id)
+            else { return false }
+            return AllDayCandidate.canCheck(item)
+        }
+    }
+
+    func scanOlderAllDayItems() {
+        guard !dayCheckBusy, reader?.authorization == .fullAccess,
+              let checker = reader as? CalendarDayChecking else { return }
+        resetDayCheck()
+        let rows = legacyRows()
+        guard !rows.isEmpty else {
+            dayCheckNote = L("已显示日历中没有可检查的旧版全天记录。", "No older Robin all-day items to check in the calendars shown.")
+            return
+        }
+        dayCheckBusy = true
+        let generation = dayCheckGeneration
+        checker.checkDays(rows) { [weak self] results, skipped in
+            guard let self, generation == dayCheckGeneration else { return }
+            dayCheckBusy = false
+            guard reader?.authorization == .fullAccess else { resetDayCheck(); return }
+            let eligible = legacyRows()
+            dayCandidates = results.filter { eligible.contains($0.item) }
+            let count = dayCandidates.count
+            dayCheckNote = L("已核对 \(rows.count - skipped) 项，疑似多一天 \(count) 项，跳过 \(skipped) 项。未更改日历。",
+                             "Checked \(rows.count - skipped). Possible extra day in \(count). Skipped \(skipped). No changes made.")
+        }
+    }
+
+    // Only a confirmed individual row can enter this path. Recheck its
+    // stored identity, connection, target and live event before any change.
+    func confirmDayRepair(_ candidate: AllDayCandidate) {
+        guard !dayCheckBusy, dayCandidates.contains(candidate), !preventCalendarRepair(),
+              reader?.authorization == .fullAccess, let checker = reader as? CalendarDayChecking,
+              let link = candidate.item.calendarLink,
+              AllDayCandidate.isExtraDay(intended: link, observed: candidate.observed),
+              legacyRows().contains(candidate.item) else {
+            dayCheckNote = L("事项已变动或正在编辑，请稍后重新检查。", "This item changed or is being edited. Run the check again.")
+            return
+        }
+        let generation = dayCheckGeneration
+        dayCheckBusy = true
+        updating.insert(candidate.id)
+        revision += 1
+        checker.shortenExtraDay(candidate) { [weak self] result in
+            guard let self else { return }
+            guard updating.remove(candidate.id) != nil else { return }
+            revision += 1
+            // A calendar selection change can retire the review UI after the
+            // repair has committed. Mark the exact saved row even in that case.
+            if case .success = result { dayRepairCompleted?(candidate.item) }
+            guard generation == dayCheckGeneration else { reload(); return }
+            dayCheckBusy = false
+            switch result {
+            case .success:
+                dayCandidates.removeAll { $0.id == candidate.id }
+                lastWriteIssue = nil
+                dayCheckNote = L("已向系统日历提交此项修正。请核对日期。", "This correction was submitted to Calendar. Check the resulting dates.")
+            case .failure(let issue):
+                lastWriteIssue = issue.rawValue
+                dayCheckNote = issue.displayName
+            }
+            reload()
         }
     }
 }

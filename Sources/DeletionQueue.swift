@@ -30,11 +30,7 @@ final class DeletionQueue: ObservableObject {
 
     func contains(_ item: DeadlineItem) -> Bool {
         guard !isEmpty else { return false }
-        return hidden.contains { saved in
-            if saved.id == item.id { return true }
-            guard let a = saved.calendarLink, let b = item.calendarLink else { return false }
-            return a.matches(b)
-        }
+        return hidden.contains { $0.deletionAffects(item) }
     }
 
     func enqueue(_ item: DeadlineItem) {

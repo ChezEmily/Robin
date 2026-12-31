@@ -25,6 +25,8 @@ struct CalendarPreferences: View {
                         Divider()
                         sources
                         Divider()
+                        dayCheck
+                        Divider()
                         accountHelp
                     }
                 }
@@ -103,7 +105,29 @@ struct CalendarPreferences: View {
                     .accessibilityIdentifier("calendars.disconnect")
                     .help(L("停止日历读写。保留原来的保存位置。", "Stop calendar access and keep your save locations."))
             }
-            note(access.statusText)
+            HStack(spacing: 8) {
+                Circle().fill(authorized ? Color.green : Color.orange).frame(width: 7, height: 7)
+                note(access.statusText)
+                Spacer(minLength: 0)
+                if let read = access.lastRead, authorized {
+                    let stamp = read.formatted(date: .abbreviated, time: .shortened)
+                    Text(verbatim: L("上次读取 ", "Last read ") + stamp)
+                        .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                        .help(L("显示上次从 Mac 日历读取的时间。其他设备的同步进度由账户提供方管理。",
+                                "Shows when Robin last read Mac Calendar. Your account provider handles sync with other devices."))
+                        .accessibilityIdentifier("calendars.lastRead")
+                }
+            }
+            if authorized {
+                let accounts = Set(access.choices.map(\.account).filter { !$0.isEmpty }).sorted()
+                if !accounts.isEmpty {
+                    note(L("可用账户  ", "Available accounts  ") + accounts.joined(separator: " · "))
+                }
+                if let issue = access.lastWriteIssue {
+                    Label(CalendarWriteError.localizedIssue(issue), systemImage: "exclamationmark.triangle")
+                        .font(.callout).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                }
+            }
             if !authorized && !access.requesting {
                 note(L("请允许知更完全访问日历，然后刷新。原日历不可用时，知更会保留草稿，不会自动改存本机。",
                        "Allow Robin full calendar access, then refresh. If the original calendar is unavailable, your draft stays open and won’t be copied to this Mac."))
@@ -177,12 +201,77 @@ struct CalendarPreferences: View {
                 .accessibilityIdentifier("calendars.route.\(area.columnID)")
                 .accessibilityLabel(label).accessibilityValue(name)
             }
+            if case .calendar(let id) = route, access.isHiddenTarget(id) {
+                HStack(spacing: 8) {
+                    Label(L("此日历已隐藏，仍可保存新事项。", "This calendar is hidden. New items will still be saved here."),
+                          systemImage: "eye.slash")
+                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Button(L("显示", "Show")) { access.setSelected(access.selected.union([id])) }
+                        .buttonStyle(.link).accessibilityIdentifier("calendars.reveal.\(area.columnID)")
+                }
+            }
             if missing && authorized && !access.isRefreshing {
                 Label(L("原日历不可写，请恢复访问或重选保存位置。", "Can’t write to this calendar. Restore access or choose another location."),
                       systemImage: "exclamationmark.triangle")
                     .foregroundStyle(WeekInk.orange).font(.callout).fixedSize(horizontal: false, vertical: true)
             }
         }
+    }
+
+    private var dayCheck: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Label(L("旧版全天事项", "Older all-day items"), systemImage: "calendar.badge.clock")
+                    .font(.headline)
+                Spacer()
+                if access.dayCheckBusy { ProgressView().controlSize(.small) }
+                Button(L("只读检查", "Check dates")) { access.scanOlderAllDayItems() }
+                    .disabled(access.dayCheckBusy || access.isRefreshing || access.selected.isEmpty)
+                    .accessibilityIdentifier("calendars.checkDays")
+            }
+            note(L("旧版创建的全天事项可能多占一天。只检查已勾选的可写日历里与知更关联的记录。请保留有意延长的日程。", "Earlier versions could add a day to an all-day event. Check only Robin-linked items in writable calendars shown above. Keep any intentional extensions."))
+            if let message = access.dayCheckNote { note(message) }
+            ForEach(access.dayCandidates) { candidate in
+                HStack {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(verbatim: candidate.item.displayTitle).fontWeight(.medium).lineLimit(2)
+                        note(access.label(for: candidate.observed.calendarID))
+                        note(dateChange(candidate))
+                    }
+                    Spacer()
+                    Button(L("核对…", "Review…")) { review(candidate) }
+                        .disabled(access.dayCheckBusy)
+                }.padding(10).background(.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 8))
+            }
+        }
+    }
+
+    private func dateChange(_ candidate: AllDayCandidate) -> String {
+        guard let saved = candidate.item.calendarLink else { return "" }
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = AppLanguage.locale
+        f.setLocalizedDateFormatFromTemplate("yMMMd")
+        let first = f.string(from: saved.lastStart)
+        let current = f.string(from: candidate.observed.lastEnd.addingTimeInterval(-1))
+        let intended = f.string(from: saved.lastEnd.addingTimeInterval(-1))
+        let proposed = first == intended ? first : first + " – " + intended
+        return L("当前 \(first) – \(current)\n原计划 \(proposed)", "Current \(first) – \(current)\nOriginally \(proposed)")
+    }
+
+    private func review(_ candidate: AllDayCandidate) {
+        let alert = NSAlert()
+        alert.messageText = L("从原日历移除多出的一天？", "Remove the extra day from the original calendar?")
+        let annual = candidate.item.special != nil
+        let scope = annual
+            ? L("将缩短整个年度系列，含过往日期。", "This shortens the entire yearly series, including past dates.")
+            : L("仅缩短这一条日程。", "This shortens only this event.")
+        alert.informativeText = [candidate.item.displayTitle, access.label(for: candidate.observed.calendarID),
+                                 dateChange(candidate), scope, L("如有意延长，请取消。", "Cancel if you meant to extend this event.")].joined(separator: "\n")
+        alert.addButton(withTitle: L("取消", "Cancel"))
+        alert.addButton(withTitle: annual ? L("缩短年度系列", "Shorten Yearly Series") : L("缩短一天", "Shorten by One Day")).hasDestructiveAction = true
+        alert.window.level = .modalPanel
+        if alert.runModal() == .alertSecondButtonReturn { access.confirmDayRepair(candidate) }
     }
 
     private func dot(_ area: ItemArea) -> some View {

@@ -76,14 +76,25 @@ final class MemoApp: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDe
     private weak var submittingEditor: NSWindow?
     private var presence = LinkedCalendarState()
     private var pendingRecheck: Task<Void, Never>?
-    private var allItems: [DeadlineItem] {
-        let local = store.items.filter { $0.calendarRemoved != true }
+    private var nextLunarRetry: [UUID: Date] = [:]
+    private var allItems: [DeadlineItem] { visibleItems(library: false) }
+    private func visibleItems(library: Bool) -> [DeadlineItem] {
+        let c = Agenda.calendar
+        let today = c.startOfDay(for: Date())
+        var windows = [DateInterval(start: c.date(byAdding: .day, value: -30, to: today)!,
+                                    end: c.date(byAdding: .day, value: 91, to: today)!)]
+        if weekWindow != nil || browsedStart != nil {
+            windows.append(DateInterval(start: weekDate, end: c.date(byAdding: .day, value: weekDayCount, to: weekDate)!))
+        }
+        let available = store.items.filter { $0.calendarRemoved != true }
+        let local = library ? LocalSeries.library(available, windows: windows)
+                            : LocalSeries.visible(available, windows: windows)
         // Merge before filtering so a pending local item still suppresses
         // its calendar projection when another device refreshes the calendar.
         let merged = CalendarMerge.visible(local: local, remote: calendars.items)
         if deletions.isEmpty { return merged }
-        let hiddenIDs = Set(deletions.hidden.map(\.id))
-        return merged.filter { !hiddenIDs.contains($0.id) }
+        let pending = deletions.hidden
+        return merged.filter { row in !pending.contains { $0.deletionAffects(row) } }
     }
 
     private func calendarChanged() {
@@ -101,7 +112,39 @@ final class MemoApp: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDe
         libraryHost?.rootView = libraryView()
     }
 
+    // Only replenish series explicitly saved with a lunar rule and verified
+    // calendar identities. New items and old Gregorian series never qualify.
+    private func extendLunarSeries(in calendars: CalendarAccess) {
+        guard editor == nil, weekSession.request == nil, publishing.isEmpty,
+              deletions.isEmpty, !waitingToQuit else { return }
+        let now = Date()
+        guard let series = store.items.first(where: { item in
+            item.lunar != nil && (nextLunarRetry[item.id] ?? .distantPast) <= now &&
+            LunarBatch.needsExtension(item, now: now) &&
+            calendars.targets.contains { $0.id == item.targetID }
+        }), (try? store.verifyCurrentSnapshot()) != nil else { return }
+        nextLunarRetry[series.id] = now.addingTimeInterval(6 * 3600)
+        publishing.insert(series.id)
+        calendars.publishLinks(series, now: now, extending: true) { [weak self] result in
+            guard let self else { return }
+            publishing.remove(series.id)
+            var rows = store.items
+            guard let index = rows.firstIndex(of: series) else { return }
+            switch result {
+            case .success(let links):
+                rows[index].calendarLink = links.first
+                rows[index].lunarLinks = links
+                rows[index].syncIssue = nil
+                nextLunarRetry[series.id] = nil
+            case .failure(let error):
+                rows[index].syncIssue = error.rawValue
+            }
+            if rows != store.items { persist(rows, reason: nil) }
+        }
+    }
+
     private func reconcileLinkedItems() {
+        if !calendars.localOnly { extendLunarSeries(in: calendars) }
         let visible = calendars.items.compactMap(\.calendarLink)
         let enabled = calendars.selected.intersection(calendars.targets.map(\.id))
         let candidates = store.items.filter { row in
@@ -133,6 +176,8 @@ final class MemoApp: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDe
     init(directory: URL? = nil, defaults: UserDefaults = .standard, calendarAccess: CalendarAccess? = nil) {
         AppLanguage.load(from: defaults)
         ColumnPreferences.load(from: defaults)
+        DateOptions.load(defaults)
+        ColumnRules.load(defaults)
         self.directory = directory
         self.defaults = defaults
         let count = defaults.integer(forKey: "week.displayDays")
@@ -150,6 +195,18 @@ final class MemoApp: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDe
             alert(L("未能打开截止事项", "Couldn’t open your schedule"), error.localizedDescription)
             NSApp.terminate(nil)
             return
+        }
+        calendars.storedItems = { [weak self] in self?.store.items ?? [] }
+        calendars.dayRepairCompleted = { [weak self] original in
+            guard let self else { return }
+            var rows = store.items
+            guard let index = rows.firstIndex(of: original) else { return }
+            rows[index].calendarLink?.correctedAllDay = true
+            _ = persist(rows, reason: nil)
+        }
+        calendars.preventCalendarRepair = { [weak self] in
+            guard let self else { return true }
+            return !publishing.isEmpty || !deletions.isEmpty || editor != nil || weekSession.dirty || weekSession.busy
         }
         desktop = Desktop(defaults: defaults, skins: appearance.skins) { [weak self] in
             self?.statusMenu()
@@ -311,13 +368,35 @@ final class MemoApp: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDe
         return true
     }
     @discardableResult
-    func save(_ draft: DeadlineItem, fromWeek: Bool = false, rescheduled: Bool = false) -> Bool {
+    func save(_ draft: DeadlineItem, fromWeek: Bool = false, rescheduled: Bool = false, seriesOriginal: DeadlineItem? = nil) -> Bool {
         guard !draft.isExternal, !publishing.contains(draft.id), !deletions.contains(draft) else { return false }
         var item = draft
         var rows = store.items
         let existing = rows.firstIndex { $0.id == item.id }
         let original = existing.map { rows[$0] }
-        if original?.calendarLink != item.calendarLink || original?.calendarRemoved == true {
+        if item.localSeriesID != nil {
+            guard let before = seriesOriginal ?? weekSession.request?.item,
+                  before.isLocal, before.id == item.id, item.isLocal, unchanged(before) else { return false }
+            if item == before {
+                if fromWeek { weekSession.clear() }
+                return true
+            }
+            guard let scope = repeatScope(before, changes: item) else { return false }
+            do {
+                let updated = try LocalSeries.changing(rows, original: before, changes: item, scope: scope)
+                guard persist(updated, reason: nil) else { return false }
+                if fromWeek && (!rescheduled || weekSession.request?.item?.id == item.id) { weekSession.clear() }
+                if !fromWeek { editor?.close() }
+                weekSession.notify(L("重复日程已更新 · 仅存本机", "Repeating event updated on this Mac"))
+                return true
+            } catch {
+                alert(L("无法更新重复日程", "Couldn’t update series"), error.localizedDescription)
+                return false
+            }
+        }
+        if original?.calendarLink != item.calendarLink || original?.lunarLinks != item.lunarLinks ||
+            (original?.linked == true && (original?.lunar == nil) != (item.lunar == nil)) ||
+            original?.calendarRemoved == true {
             alert(L("日历已更改", "Calendar changed"), L("请取消本次编辑并重新打开，确认最新内容后再保存。", "Cancel this edit and reopen the event to review the latest details."))
             return false
         }
@@ -342,6 +421,9 @@ final class MemoApp: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDe
         }
         switch calendars.destination(for: item, replacing: original) {
         case .local:
+            if item.repeatRule != nil {
+                item.localSeriesTimeZone = item.localSeriesTimeZone ?? TimeZone.current.identifier
+            }
             if let existing { rows[existing] = item }
             else { rows.append(item) }
             guard persist(rows, reason: nil) else { return false }
@@ -371,7 +453,7 @@ final class MemoApp: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDe
         if let activeEditor { submittingEditor = activeEditor }
         activeEditor?.ignoresMouseEvents = true
         activeEditor?.contentView?.alphaValue = 0.7
-        calendars.publish(item) { [weak self] result in
+        calendars.publishLinks(item) { [weak self] result in
             guard let self else { return }
             self.publishing.remove(id)
             if fromWeek { self.weekSession.busy = false }
@@ -379,10 +461,26 @@ final class MemoApp: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDe
             activeEditor?.contentView?.alphaValue = 1
             if self.submittingEditor === activeEditor { self.submittingEditor = nil }
             switch result {
-            case .success(let link):
+            case .success(let links):
+                guard let link = links.first else {
+                    self.alert(L("日历未返回关联记录", "Missing calendar link"), L("请刷新后检查原日历。", "Refresh and check the original calendar."))
+                    return
+                }
                 var current = self.store.items
+                if item.repeatRule != nil {
+                    self.calendars.rememberSeriesArea(item.area, for: link)
+                    self.lastChange = nil
+                    if let original, current.contains(original) {
+                        current.removeAll { $0.id == id }
+                        _ = self.persist(current, reason: nil, failureTitle: L("重复日程已提交，请刷新日历", "Series submitted. Refresh Calendar."))
+                    }
+                    finish()
+                    if fromWeek { self.weekSession.notify(L("重复日程已提交到日历", "Series submitted to Calendar")) }
+                    return
+                }
                 var saved = item
                 saved.calendarLink = link
+                saved.lunarLinks = item.lunar == nil ? nil : links
                 saved.calendarRemoved = false
                 if let index = current.firstIndex(where: { $0.id == id }) { current[index] = saved }
                 else { current.append(saved) }
@@ -398,10 +496,9 @@ final class MemoApp: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDe
         return true
     }
     func toggle(_ item: DeadlineItem) {
-        guard !item.isExternal, item.special == nil, !publishing.contains(item.id), !deletions.contains(item) else { return }
+        guard !item.isExternal || item.managedOccurrence == true, item.special == nil, !publishing.contains(item.id), !deletions.contains(item) else { return }
         if let editor { present(editor); return }
         var rows = store.items
-        guard let i = rows.firstIndex(where: { $0.id == item.id }) else { return }
         // Completing the selected row elsewhere would invalidate the editor's
         // snapshot. Keep an unfinished edit, or close a clean selection.
         if weekSession.request?.item?.id == item.id {
@@ -412,6 +509,20 @@ final class MemoApp: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDe
             }
             weekSession.clear()
         }
+        if item.isExternal {
+            guard calendars.isOwnSeries(item), calendars.items.contains(item) else { return }
+            defaults.set(item.completedAt == nil ? Date() : nil, forKey: "completion." + item.id.uuidString)
+            calendars.refreshCompletions()
+            return
+        }
+        if item.localSeriesID != nil {
+            do {
+                let updated = try LocalSeries.toggle(rows, item: item)
+                persist(updated, reason: item.completedAt == nil ? .complete : .restore)
+            } catch { alert(L("无法修改完成状态", "Couldn’t mark this occurrence"), error.localizedDescription) }
+            return
+        }
+        guard let i = rows.firstIndex(where: { $0.id == item.id }) else { return }
         let completing = rows[i].completedAt == nil
         rows[i].completedAt = completing ? Date() : nil
         persist(rows, reason: completing ? .complete : .restore)
@@ -440,7 +551,53 @@ final class MemoApp: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDe
         stageDeletion(item, selected: true, activeEditor: nil)
     }
 
-    private func stageDeletion(_ item: DeadlineItem, selected: Bool, activeEditor: NSWindow?) {
+    private func repeatScope(_ item: DeadlineItem, changes: DeadlineItem?) -> RepeatScope? {
+        let deleting = changes == nil
+        let next = deleting ? item.repeatRule : changes?.repeatRule
+        let options: [(RepeatScope, String)] = [
+            (.occurrence, L("仅此次", "This Event Only")),
+            (.future, L("此次及以后", "This and Future Events")),
+            (.series, L("整个系列", "Entire Series"))
+        ]
+        let choices = options.filter { item.permits($0.0, changingTo: next) }
+        guard !choices.isEmpty else { return nil }
+        let box = NSAlert()
+        box.messageText = deleting ? L("删除哪些重复日程？", "Which events do you want to delete?")
+                                   : L("修改哪些重复日程？", "Which events do you want to change?")
+        let date = DateFormatter.localizedString(from: item.due, dateStyle: .medium, timeStyle: item.allDay == true ? .none : .short)
+        var note = "\(item.displayTitle.prefix(48)) · \(date)\n"
+        if item.isRepeatException {
+            note += L("这次日程已单独调整，只会更新这一次。", "This occurrence was edited separately. Only this event will change.")
+        } else if !deleting && next == nil {
+            note += L("关闭重复后，所选范围内只保留首条，其余日期将被移除。", "Turning off repeat keeps only the first event in the selected range and removes the other dates.")
+        } else {
+            if next != item.repeatRule {
+                note += L("更改重复规则会影响多个日期。\n", "A change to the repeat rule applies to multiple dates.\n")
+            }
+            note += L("「整个系列」包含之前的日期。", "The entire series includes past events.")
+        }
+        note += item.isLocal ? L("\n仅更改本机记录。", "\nOn this Mac only.") : L("\n将更改原日历。", "\nThis changes the original calendar.")
+        if deleting { note += L("\n10 秒内可按 ⌘Z 撤销。", "\nPress ⌘Z within 10 seconds to undo.") }
+        box.informativeText = note
+        for (_, label) in choices {
+            let button = box.addButton(withTitle: label)
+            button.hasDestructiveAction = deleting || (next == nil && !item.isRepeatException)
+            button.keyEquivalent = ""
+        }
+        let cancel = box.addButton(withTitle: L("取消", "Cancel"))
+        cancel.keyEquivalent = "\u{1b}"
+        box.window.defaultButtonCell = nil
+        box.window.level = .modalPanel
+        let index = box.runModal().rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
+        return choices.indices.contains(index) ? choices[index].0 : nil
+    }
+
+    private func stageDeletion(_ original: DeadlineItem, selected: Bool, activeEditor: NSWindow?) {
+        var item = original
+        if item.repeatInstance != nil {
+            guard let scope = repeatScope(original, changes: nil) else { return }
+            item.deletionScope = scope
+        }
         // The immediate mode also exercises the original editor's failure path
         // in the isolated calendar tests. Both paths use the same commit checks.
         guard deletions.delay > .zero else {
@@ -459,6 +616,19 @@ final class MemoApp: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDe
         var submitted = false
         defer { if !submitted { finish() } }
         guard !publishing.contains(item.id) else { return }
+        if item.localSeriesID != nil {
+            guard let scope = item.deletionScope else { return }
+            var before = item
+            before.deletionScope = nil
+            guard unchanged(before) else { return }
+            do {
+                if persist(try LocalSeries.changing(store.items, original: before, changes: nil, scope: scope), reason: nil) {
+                    if selected { weekSession.clear() }
+                    activeEditor?.close()
+                }
+            } catch { alert(L("无法删除重复日程", "Couldn’t delete series"), error.localizedDescription) }
+            return
+        }
         if !item.isExternal && !unchanged(item) { return }
         if item.isLocal {
             if persist(store.items.filter { $0.id != item.id }, reason: nil) {
@@ -488,7 +658,7 @@ final class MemoApp: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDe
             publishing.remove(item.id)
             if selected { weekSession.busy = false }
             switch result {
-            case .failure(.missing) where !item.isExternal:
+            case .failure(.missing) where !item.isExternal && item.lunar == nil:
                 guard confirmMissingEvent(item), unchanged(item) else { return }
                 guard persist(store.items.filter { $0.id != item.id }, reason: nil) else { return }
             case .failure(let error):
@@ -594,7 +764,8 @@ final class MemoApp: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDe
     // Resolve projections at the start of editing. Reject a stale edit if a
     // remote refresh, undo or another window changed the local row meanwhile.
     private func unchanged(_ item: DeadlineItem) -> Bool {
-        guard !publishing.contains(item.id), store.items.first(where: { $0.id == item.id }) == item else {
+        let current = item.localSeriesID != nil ? LocalSeries.current(item, in: store.items) : store.items.first(where: { $0.id == item.id }) == item
+        guard !publishing.contains(item.id), current else {
             alert(L("这条事项已变动", "Item changed"), L("请先复制需要保留的内容，再从周历重新打开最新版本。", "Copy any edits you want to keep, then reopen the latest version from Week."))
             return false
         }
@@ -624,7 +795,7 @@ final class MemoApp: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDe
         } else {
             guard unchanged(original) else { return }
             if original.origin == .linked { weekSession.notify(L("正在更新日历…", "Updating calendar…")) }
-            save(changed, fromWeek: true, rescheduled: true)
+            save(changed, fromWeek: true, rescheduled: true, seriesOriginal: original)
         }
     }
 
@@ -643,7 +814,7 @@ final class MemoApp: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDe
         case .newItem(let date, let area):
             beginWeekEdit(start: defaultDue(on: date), area: area)
         case .edit(let item):
-            guard let row = item.isExternal ? item : store.items.first(where: { $0.id == item.id }) else { return }
+            guard let row = (item.isExternal || item.localSeriesID != nil) ? item : store.items.first(where: { $0.id == item.id }) else { return }
             beginWeekEdit(row, start: row.due, end: row.end, allDay: row.allDay == true, area: row.area)
         case .reschedule(let original, let proposal):
             reschedule(original, to: proposal)
@@ -734,6 +905,26 @@ final class MemoApp: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDe
         redraw()
     }
 
+    private func refreshPresentation() {
+        redraw()
+        libraryHost?.rootView = libraryView()
+    }
+
+    func restoreBackup(_ plan: LocalBackup.Plan, replace: Bool, styles: Bool) throws {
+        guard publishing.isEmpty, deletions.isEmpty, editor == nil, !weekSession.dirty,
+              !weekSession.busy, !waitingToQuit else {
+            throw NSError(domain: "Robin", code: 1, userInfo: [NSLocalizedDescriptionKey:
+                L("请先保存或取消草稿，等正在进行的操作结束后重试。", "Save or cancel open drafts and wait for pending changes to finish.")])
+        }
+        let restored = try plan.result(current: store.items, replace: replace)
+        _ = try LocalBackup.write(store, automatic: true)
+        try store.save(restored)
+        if styles { plan.preferences?.apply(defaults) }
+        lastChange = nil
+        weekSession.clear()
+        refreshPresentation()
+    }
+
     private func showCalendars(tab: SettingsSelection.Tab = .sources) {
         settings.tab = tab
         if let calendarWindow { present(calendarWindow); return }
@@ -741,6 +932,11 @@ final class MemoApp: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDe
         let w = window(L("便签与周历设置", "Notes & Week Settings"), size: size, minimum: size, resizable: true)
         w.appearance = NSAppearance(named: .darkAqua)
         let host = NSHostingController(rootView: MemoSettings(selection: settings, access: calendars, defaults: defaults,
+            store: store, refresh: { [weak self] in self?.refreshPresentation() },
+            restore: { [weak self] plan, replace, styles in
+                guard let self else { throw LocalBackup.Issue.changed }
+                try self.restoreBackup(plan, replace: replace, styles: styles)
+            },
             appearance: appearance, selectLanguage: { [weak self] in self?.changeLanguage($0) }))
         host.sizingOptions = []
         w.contentViewController = host
@@ -754,6 +950,14 @@ final class MemoApp: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDe
         if let editor { present(editor); return }
         if weekSession.request?.item?.id == incoming.id, let weekWindow {
             present(weekWindow)
+            return
+        }
+        if incoming.repeatInstance != nil {
+            showWeek()
+            guard weekSession.mayDiscard() else { return }
+            weekSession.clear()
+            browse(from: WeekLayout.initialStart(containing: incoming.due, dayCount: weekDayCount))
+            handleWeek(.edit(incoming))
             return
         }
         // Resolve an annual projection back to the series' original year.
@@ -814,11 +1018,19 @@ final class MemoApp: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDe
     private func updateImported(_ original: DeadlineItem, changes: DeadlineItem, fromWeek: Bool = false,
                               rescheduled: Bool = false) {
         guard !publishing.contains(original.id), !deletions.contains(original) else { return }
+        var scope: RepeatScope?
+        if original.repeatInstance != nil {
+            guard let choice = repeatScope(original, changes: changes) else {
+                if rescheduled { weekSession.notify(L("已取消改期", "Reschedule canceled")) }
+                return
+            }
+            scope = choice
+        }
         publishing.insert(original.id)
         if fromWeek { weekSession.busy = true }
         let activeEditor = fromWeek ? nil : editor
         activeEditor?.contentView?.subviews.forEach { $0.alphaValue = 0.75 }
-        calendars.updateImported(original, changes: changes) { [weak self, weak activeEditor] result in
+        calendars.updateImported(original, changes: changes, scope: scope) { [weak self, weak activeEditor] result in
             guard let self else { return }
             self.publishing.remove(original.id)
             activeEditor?.contentView?.subviews.forEach { $0.alphaValue = 1 }
@@ -851,7 +1063,7 @@ final class MemoApp: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDe
         }
     }
     private func libraryView() -> DeadlineLibrary {
-        DeadlineLibrary(skins: appearance.skins, items: allItems, access: calendars,
+        DeadlineLibrary(skins: appearance.skins, items: visibleItems(library: true), access: calendars,
                         onAdd: { [weak self] area in self?.addInWeek(on: Date(), area: area) },
                         onEdit: { [weak self] in self?.showEditor($0) },
                         onToggle: { [weak self] in self?.toggle($0) },
@@ -1089,6 +1301,8 @@ final class MemoApp: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDe
         }
         menu.addItem(.separator())
         command(L("便签分栏…", "Note Columns…"), "columns")
+        command(L("日期与节日…", "Dates & Holidays…"), "dateOptions")
+        command(L("备份与恢复…", "Back Up & Restore…"), "backups")
         command(calendars.localOnly ? L("连接 Mac 日历…", "Connect Mac Calendars…") :
                     L("日历与保存位置…", "Calendars & Save Locations…"), "calendars")
         command(L("周历背景与便签外观…", "Week & Note Appearance…"), "appearance")
@@ -1128,6 +1342,8 @@ final class MemoApp: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDe
         case "add": handle(.add(Date()))
         case "library": handle(.library)
         case "columns": showCalendars(tab: .columns)
+        case "dateOptions": showCalendars(tab: .dates)
+        case "backups": showCalendars(tab: .backups)
         case "calendars": showCalendars()
         case "appearance": showCalendars(tab: .appearance)
         case "toggleSkin": appearance.skins.enabled.toggle()
@@ -1156,7 +1372,7 @@ final class MemoApp: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDe
 
 @MainActor
 private final class SettingsSelection: ObservableObject {
-    enum Tab { case columns, sources, appearance, skins }
+    enum Tab { case columns, sources, appearance, skins, dates, backups }
     @Published var tab = Tab.columns
 }
 
@@ -1164,6 +1380,9 @@ private struct MemoSettings: View {
     @ObservedObject var selection: SettingsSelection
     @ObservedObject var access: CalendarAccess
     let defaults: UserDefaults
+    let store: DeadlineStore
+    let refresh: () -> Void
+    let restore: (LocalBackup.Plan, Bool, Bool) throws -> Void
     let appearance: MemoAppearance
     let selectLanguage: (AppLanguage) -> Void
     var body: some View {
@@ -1171,10 +1390,12 @@ private struct MemoSettings: View {
             Picker(L("设置", "Settings"), selection: $selection.tab) {
                 Text(L("分栏", "Columns")).tag(SettingsSelection.Tab.columns)
                 Text(L("日历", "Calendars")).tag(SettingsSelection.Tab.sources)
-                Text(L("外观", "Appearance")).tag(SettingsSelection.Tab.appearance)
+                Text(L("日期", "Dates")).tag(SettingsSelection.Tab.dates)
+                Text(L("外观", "Look")).tag(SettingsSelection.Tab.appearance)
                 Text(L("皮肤", "Skins")).tag(SettingsSelection.Tab.skins)
-            }.labelsHidden().pickerStyle(.segmented).frame(width: 370).padding(.vertical, 12)
-            .frame(maxWidth: .infinity)
+                Text(L("备份", "Backup")).tag(SettingsSelection.Tab.backups)
+            }.labelsHidden().pickerStyle(.segmented).frame(width: 458).padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 14)
             .overlay(alignment: .trailing) {
                 Menu {
                     ForEach(AppLanguage.allCases, id: \.self) { language in
@@ -1197,6 +1418,8 @@ private struct MemoSettings: View {
                     VStack(alignment: .leading, spacing: 0) {
                         ColumnSettings(defaults: defaults)
                         Divider().padding(.horizontal, 20)
+                        RuleSettings(defaults: defaults, refresh: refresh)
+                        Divider().padding(.horizontal, 20)
                         VStack(alignment: .leading, spacing: 8) {
                             Text(L("在日历设置中，可以分别选择两栏新事项的保存位置。默认仅存本机。",
                                    "Choose where to save new items in each column under Calendars. Both start on this Mac."))
@@ -1207,6 +1430,8 @@ private struct MemoSettings: View {
                         }.padding(20)
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }
+            case .dates: ScrollView { DateSettings(defaults: defaults, refresh: refresh) }
+            case .backups: ScrollView { BackupSettings(store: store, restore: restore) }
             case .sources: ScrollView { CalendarPreferences(access: access) }
             case .skins: SkinPane(settings: appearance.skins)
             }

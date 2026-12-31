@@ -1,14 +1,14 @@
-# 知更 · Robin 1.0.0 (1) 发行手册 / Release checklist
+# 知更 · Robin 1.1.0 (101) 发行手册 / Release checklist
 
 **这份清单给准备发行的人用。** 第一次安装，请先看[中文图文指南](Docs/Guide.zh-Hans.md)。
 
 **First time here?** See the [English guide](Docs/Guide.en.md) to install Robin. This checklist is for maintainers.
 
-1.0.0（构建 1）只发布源码。用户的 Mac 在本机编译并临时签名，无需付费开发者会员。本阶段不提供预编译应用，不提交 Apple 公证。
+1.1.0（构建 101）只发布源码。用户的 Mac 在本机编译并临时签名，无需付费开发者会员。本阶段不提供预编译应用，不提交 Apple 公证。
 
-| 核对项 | 1.0.0 (1) |
+| 核对项 | 1.1.0 (101) |
 | --- | --- |
-| 普通版源码 | `Robin-1.0.0-Source.zip` |
+| 普通版源码 | `Robin-1.1.0-Source.zip` |
 | 可选皮肤及源码 | `Christmas.robinskin` 与 `Robin-Christmas-1.0.0-Source.zip` |
 | 本机构建结果 | `Build/Robin Desktop.app`。访达中文显示「知更」，英文显示 Robin Desktop |
 | 本机数据 | `~/Library/Application Support/RobinDesktop/` |
@@ -32,7 +32,7 @@
 | 周历背景 | [Backgrounds.swift](Tools/ReleaseArt/Backgrounds.swift) 为 12 个选项绘制离线风景。无外部照片或纹理输入 |
 | 声音 | 默认无声。可选本机文件，偏好记录位置，不打包个人文件。自动测试临时合成信号，不接入音乐服务 |
 | 字体、界面符号 | 通过 macOS 系统 API 显示，未提取或附送字体和符号文件。涉及系统符号的宣传材料需另行复核 [Apple SF Symbols](https://developer.apple.com/sf-symbols/) 的使用条件 |
-| 节假日、农历 | [ChineseDates.swift](Sources/ChineseDates.swift) 内置官方通知中的放假与调休日期及出处注释。清明按[太阳位置近似公式](https://aa.usno.navy.mil/faq/sun_approx)在本机计算，农历使用系统日历。不附原文或 PDF，后续年份单独校订 |
+| 节假日、农历 | [ChineseDates.swift](Sources/ChineseDates.swift) 内置官方通知中的放假与调休日期及出处注释。二十四节气按[太阳位置近似公式](https://aa.usno.navy.mil/faq/sun_approx)在本机计算，农历使用系统日历。不附原文或 PDF，后续年份单独校订 |
 | 日历与会议 | 通过 EventKit 接入系统已有账户，默认关闭。会议识别在本地运行，测试仅解析虚构链接，不请求会议服务。用户自行打开链接或使用已连接账户时受各服务条款约束 |
 
 ## 打包和验证
@@ -43,7 +43,7 @@
 2. 复核文件和历史中的测试样本、邮件、会议链接、截图、定位数据及签名配置。可在本机用 `ROBIN_PRIVATE_MARKERS` 逐行补充检查词，切勿提交私有值。
 3. 运行 `./Tools/check-release.sh`。请保持屏幕解锁，暂时让出键盘和鼠标。测试只用模拟数据，无需日历授权。
 4. 确认 `Start Here.html` 可离线阅读，`Build Robin.command` 可执行。应用应含 26 个文件，包括许可、版权和品牌文件。
-5. 从 `Build/Release/` 选取 `Robin-1.0.0-Source.zip` 和对应的 `.sha256` 文件。排除本机测试应用及其 ZIP。
+5. 从 `Build/Release/` 选取 `Robin-1.1.0-Source.zip` 和对应的 `.sha256` 文件。排除本机测试应用及其 ZIP。
 
 检查脚本会解压到新目录、重新导出并比对，再从含空格的路径构建。接着检查资源和签名，启动两次，运行模拟测试。
 
@@ -59,7 +59,7 @@
 ./Skins/Christmas/build.sh "$PWD/Build/Release/Christmas.robinskin"
 python3 Tools/package.py --skin-source
 (cd Build/Release && shasum -a 256 Christmas.robinskin > Christmas.robinskin.sha256)
-(cd Build/Release && shasum -a 256 -c Robin-1.0.0-Source.zip.sha256 Christmas.robinskin.sha256 Robin-Christmas-1.0.0-Source.zip.sha256)
+(cd Build/Release && shasum -a 256 -c Robin-1.1.0-Source.zip.sha256 Christmas.robinskin.sha256 Robin-Christmas-1.0.0-Source.zip.sha256)
 ```
 
 ## 模拟演示
